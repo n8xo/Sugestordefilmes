@@ -468,7 +468,7 @@
     const STORAGE_KEY = "cineradar_keys_v1";
     const MEMORY_KEY = "cineradar_seen_v2";
     const QUOTA_KEY = "cineradar_ai_cooldown_v1";
-    const GEMINI_MODEL = "gemini-3.5-flash-lite";
+    const GEMINI_MODEL = "gemini-2.5-flash-lite";
     const SNOOZE_MS = 4 * 24 * 60 * 60 * 1000;
     const GENRE_NAMES = {
       28: "Ação", 12: "Aventura", 16: "Animação", 35: "Comédia", 80: "Crime",
@@ -495,6 +495,7 @@
       vibeLabel: "Auto",
       queue: [],
       currentIndex: 0,
+      isPrefetching: false,
       season: 1,
       consumeMode: "maratona",
       cardShownAt: Date.now(),
@@ -769,7 +770,6 @@
       const texto = rawText.toLowerCase();
       const itemTokens = tokenizeText(rawText);
 
-      // Similaridade lexical local com termos aprovados/rejeitados no histórico
       let lexicalBoost = 0;
       itemTokens.forEach(tok => {
         if (state.learnedPosTerms[tok]) lexicalBoost += Math.min(3.5, state.learnedPosTerms[tok] * 0.45);
@@ -812,6 +812,38 @@
       return clamped;
     }
 
+    function orderCandidatesWithDiversity(list) {
+      const scored = list.map((item, idx) => {
+        scoreCandidate(item, idx);
+        return item;
+      });
+      scored.sort((a, b) => (b._matchPct + (Math.random() * 8 - 4)) - (a._matchPct + (Math.random() * 8 - 4)));
+
+      const diversified = [];
+      const rest = [...scored];
+      while (rest.length > 0) {
+        const lastTwo = diversified.slice(-2);
+        const sameTypeTwice = lastTwo.length === 2 && lastTwo[0].media_type === lastTwo[1].media_type;
+        let pickIdx = 0;
+        if (sameTypeTwice) {
+          const altIdx = rest.findIndex(x => x.media_type !== lastTwo[1].media_type);
+          if (altIdx !== -1 && altIdx <= 3) pickIdx = altIdx;
+        }
+        diversified.push(rest.splice(pickIdx, 1)[0]);
+      }
+
+      if (diversified.length >= 6 && state.vibe !== "descoberta") {
+        const discoveryCandidate = diversified.find((x, i) => i > 3 && (x.vote_average || 0) >= 6.8);
+        if (discoveryCandidate) {
+          discoveryCandidate._isDiscovery = true;
+          const filtered = diversified.filter(x => x !== discoveryCandidate);
+          filtered.splice(4, 0, discoveryCandidate);
+          return filtered;
+        }
+      }
+      return diversified;
+    }
+
     function buildSmartLocalInsight(item) {
       const genres = (item.genre_ids || []).map(id => GENRE_NAMES[id]).filter(Boolean).slice(0, 2);
       const genreStr = genres.length > 0 ? genres.join(" • ") : "Mix Sortido";
@@ -840,7 +872,7 @@
       return `${ritmo} (${genreStr}). ${signalNote}${frictionNote} — ${shortOverview}`;
     }
 
-    async function fetchBatch(keys) {
+    async function fetchBatch(keys, { append = false } = {}) {
       const pageA = Math.floor(Math.random() * 18) + 1;
       const pageB = ((pageA + 6) % 18) + 1;
 
@@ -869,51 +901,34 @@
           ...(tvB.results || []).slice(0, 7).map(t => ({ ...t, media_type: "tv" }))
         ];
 
+        const existingKeys = new Set(append ? state.queue.map(x => `${x.media_type}_${x.id}`) : []);
         const seenInBatch = new Set();
         let pool = rawList.filter(item => {
           const k = `${item.media_type}_${item.id}`;
-          if (seenInBatch.has(k)) return false;
+          if (seenInBatch.has(k) || existingKeys.has(k)) return false;
           seenInBatch.add(k);
           return isItemAvailable(item);
         });
 
-        if (pool.length === 0) {
+        if (pool.length === 0 && !append) {
           pool = rawList.filter((item, idx, arr) => arr.findIndex(x => x.media_type === item.media_type && x.id === item.id) === idx);
         }
 
-        pool.forEach((item, idx) => scoreCandidate(item, idx));
-        pool.sort((a, b) => (b._matchPct + (Math.random() * 8 - 4)) - (a._matchPct + (Math.random() * 8 - 4)));
+        const ordered = orderCandidatesWithDiversity(pool);
 
-        // Evita repetir o mesmo formato (filme/série) 3 vezes seguidas quando houver alternativa
-        const diversified = [];
-        const rest = [...pool];
-        while (rest.length > 0) {
-          const lastTwo = diversified.slice(-2);
-          const sameTypeTwice = lastTwo.length === 2 && lastTwo[0].media_type === lastTwo[1].media_type;
-          let pickIdx = 0;
-          if (sameTypeTwice) {
-            const altIdx = rest.findIndex(x => x.media_type !== lastTwo[1].media_type);
-            if (altIdx !== -1 && altIdx <= 3) pickIdx = altIdx;
-          }
-          diversified.push(rest.splice(pickIdx, 1)[0]);
-        }
-        pool = diversified;
-
-        if (pool.length >= 6 && state.vibe !== "descoberta") {
-          const discoveryCandidate = pool.find((x, i) => i > 3 && (x.vote_average || 0) >= 6.8);
-          if (discoveryCandidate) {
-            discoveryCandidate._isDiscovery = true;
-            pool = pool.filter(x => x !== discoveryCandidate);
-            pool.splice(4, 0, discoveryCandidate);
-          }
+        if (append) {
+          state.queue = [...state.queue, ...ordered];
+          return;
         }
 
-        state.queue = pool;
+        state.queue = ordered;
         state.currentIndex = 0;
         await renderCurrentCard();
       } catch {
-        releaseControls();
-        $("cardInsight").textContent = "Não foi possível carregar novas recomendações agora.";
+        if (!append) {
+          releaseControls();
+          $("cardInsight").textContent = "Não foi possível carregar novas recomendações agora.";
+        }
       }
     }
 
@@ -1037,6 +1052,11 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         return;
       }
 
+      if (keys?.tmdb && (state.queue.length - state.currentIndex) <= 2 && !state.isPrefetching) {
+        state.isPrefetching = true;
+        fetchBatch(keys, { append: true }).finally(() => { state.isPrefetching = false; });
+      }
+
       state.cardShownAt = Date.now();
       releaseControls();
 
@@ -1137,6 +1157,13 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         state.blockedIds.add(key);
       }
       saveLocalMemory();
+
+      // Reordena os cartões restantes imediatamente com o novo sinal
+      const head = state.queue.slice(0, state.currentIndex + 1);
+      const tail = state.queue.slice(state.currentIndex + 1).filter(isItemAvailable);
+      tail.forEach((cand, idx) => scoreCandidate(cand, idx));
+      tail.sort((a, b) => b._matchPct - a._matchPct);
+      state.queue = [...head, ...tail];
 
       const payload = {
         tmdb_id: item.id,
