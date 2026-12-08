@@ -140,17 +140,21 @@
       right: 12px;
       display: flex;
       justify-content: space-between;
+      align-items: center;
       gap: 6px;
+      flex-wrap: wrap;
     }
+    .badge-group { display: flex; gap: 6px; align-items: center; }
     .badge {
-      background: rgba(13, 15, 20, 0.82);
+      background: rgba(13, 15, 20, 0.84);
       backdrop-filter: blur(6px);
       padding: 4px 10px;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 600;
-      border: 1px solid rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.12);
     }
+    .badge.match { border-color: #818cf8; color: #c7d2fe; }
     .badge.probe { border-color: var(--amber); color: var(--amber); }
     .card-body { padding: 14px 16px 16px; }
     .title { font-size: 1.22rem; font-weight: 800; line-height: 1.2; margin-bottom: 4px; }
@@ -317,9 +321,14 @@
         <img id="cardPoster" src="" alt="Poster" />
         <div class="poster-gradient"></div>
         <div class="badges">
-          <span class="badge" id="cardType">Filme</span>
-          <span class="badge" id="cardScore">★ 0.0</span>
-          <span class="badge probe" id="cardProbe" style="display:none;">🛡️ Sonda Quarentena</span>
+          <div class="badge-group">
+            <span class="badge" id="cardType">Filme</span>
+            <span class="badge match" id="cardMatch">Match --%</span>
+          </div>
+          <div class="badge-group">
+            <span class="badge probe" id="cardProbe" style="display:none;">🛡️ Quarentena</span>
+            <span class="badge" id="cardScore">★ 0.0</span>
+          </div>
         </div>
       </div>
 
@@ -335,7 +344,7 @@
         <div class="series-box" id="seriesControls" style="display:none;">
           <div class="series-row">
             <span>Volume / Temporada: <strong id="seasonLabel">T1</strong></span>
-            <span id="totalSeasonsLabel" style="color:var(--muted);">de 1</span>
+            <span id="totalSeasonsLabel" style="color:var(--muted);">ajuste onde parou</span>
           </div>
           <input type="range" id="seasonSlider" min="1" max="12" value="1" />
           <div class="mode-pills" id="modePills">
@@ -408,14 +417,19 @@
     const STORAGE_KEY = "cineradar_keys_v1";
     const GEMINI_MODEL = "gemini-3.5-flash-lite";
     let db = null;
+
     let state = {
       mood: "Conforto",
       queue: [],
       currentIndex: 0,
       season: 1,
       consumeMode: "maratona",
+      seenIds: new Set(),
+      genreAffinities: {},
+      mediaAffinities: { movie: 0, tv: 0 },
       dna: {
         regiao: "interior-minas-gerais",
+        resumo_contrastivo: "",
         fatores_isolados: [],
         quarentena_artistas: {}
       }
@@ -441,6 +455,7 @@
       db = getFirestore(app);
       $("statusLine").textContent = `Nuvem ativa: ${cfgObj.projectId}`;
       await loadOrCreateDNA();
+      await syncHistorySignals();
     }
 
     async function loadOrCreateDNA() {
@@ -452,12 +467,73 @@
       } else {
         await setDoc(ref, {
           regiao: state.dna.regiao,
+          resumo_contrastivo: "",
           pesos: { ancora_humana: 0.30, assinatura_sensorial: 0.25, estado_contextual: 0.25, validacao_foruns: 0.20 },
           fatores_isolados: [],
           quarentena_artistas: {},
           criado_em: new Date().toISOString()
         });
       }
+    }
+
+    // Lê histórico recente para evitar repetição e calcular afinidade por formato/ritmo
+    async function syncHistorySignals() {
+      if (!db) return;
+      const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(80));
+      const snap = await getDocs(q);
+      const seen = new Set();
+      const mediaScores = { movie: 0, tv: 0 };
+
+      snap.docs.forEach(d => {
+        const data = d.data();
+        if (data.tmdb_id) {
+          seen.add(`${data.media_type || "movie"}_${data.tmdb_id}`);
+        }
+        const mType = data.media_type === "tv" ? "tv" : "movie";
+        let delta = Number(data.peso) || 0;
+        if (data.modo_consumo === "abandonada") delta -= 3;
+        if (data.modo_consumo === "maratona") delta += 1.5;
+        mediaScores[mType] += delta;
+      });
+
+      state.seenIds = seen;
+      state.mediaAffinities = mediaScores;
+    }
+
+    // Calcula pontuação de afinidade do item para o humor atual e histórico
+    function scoreCandidate(item) {
+      let score = 50;
+      const rating = Number(item.vote_average) || 0;
+      score += Math.min(20, Math.max(-10, (rating - 6) * 6));
+
+      const mType = item.media_type === "tv" ? "tv" : "movie";
+      const mediaDelta = state.mediaAffinities[mType] || 0;
+      score += Math.max(-18, Math.min(18, mediaDelta * 0.8));
+
+      // Ajuste contextual pelo humor ativo
+      const genres = item.genre_ids || [];
+      const moodBoostGenres = {
+        Conforto: [18, 10751, 35, 10402],
+        Tensao: [53, 80, 9648, 27],
+        Imersao: [878, 14, 12, 36],
+        Leve: [35, 10749, 16, 10751]
+      };
+      const preferred = moodBoostGenres[state.mood] || [];
+      const hits = genres.filter(g => preferred.includes(g)).length;
+      score += hits * 6;
+
+      // Penaliza levemente conteúdo infantil exagerado quando o resumo contrastivo indica foco adulto/dramático
+      const resumo = (state.dna.resumo_contrastivo || "").toLowerCase();
+      if (resumo.includes("infantil") && resumo.includes("evita") && genres.includes(16)) {
+        score -= 14;
+      }
+      if (resumo.includes("séries longas") && resumo.includes("evita") && mType === "tv") {
+        score -= 10;
+      }
+
+      const clamped = Math.max(12, Math.min(99, Math.round(score)));
+      item._matchPct = clamped;
+      return clamped;
     }
 
     async function fetchBatch(keys) {
@@ -468,16 +544,27 @@
         Leve: "35,10749,16"
       };
       const g = genreByMood[state.mood] || "18";
-      const page = Math.floor(Math.random() * 5) + 1;
+      const page = Math.floor(Math.random() * 6) + 1;
 
       const [moviesRes, tvRes] = await Promise.all([
         fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc&with_genres=${g}&page=${page}`).then(r => r.json()),
         fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc&with_genres=${g}&page=${page}`).then(r => r.json())
       ]);
 
-      const movies = (moviesRes.results || []).slice(0, 6).map(m => ({ ...m, media_type: "movie" }));
-      const tv = (tvRes.results || []).slice(0, 6).map(t => ({ ...t, media_type: "tv" }));
-      state.queue = [...movies, ...tv].sort(() => Math.random() - 0.5);
+      const combined = [
+        ...(moviesRes.results || []).slice(0, 8).map(m => ({ ...m, media_type: "movie" })),
+        ...(tvRes.results || []).slice(0, 8).map(t => ({ ...t, media_type: "tv" }))
+      ];
+
+      // Filtra obras já avaliadas no histórico
+      const fresh = combined.filter(it => !state.seenIds.has(`${it.media_type}_${it.id}`));
+      const pool = fresh.length > 0 ? fresh : combined;
+
+      // Rankeia pela pontuação do Dia 1 com leve variação para manter descoberta viva
+      pool.forEach(scoreCandidate);
+      pool.sort((a, b) => (b._matchPct + (Math.random() * 8 - 4)) - (a._matchPct + (Math.random() * 8 - 4)));
+
+      state.queue = pool;
       state.currentIndex = 0;
       renderCurrentCard();
     }
@@ -539,6 +626,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       $("cardTitle").textContent = title;
       $("cardMeta").textContent = `${year} • Humor: ${state.mood} • ${state.dna.regiao}`;
       $("cardType").textContent = isTv ? "Série" : "Filme";
+      $("cardMatch").textContent = `Match ${item._matchPct || 75}%`;
       $("cardScore").textContent = `★ ${(item.vote_average || 0).toFixed(1)}`;
       $("cardPoster").src = item.poster_path
         ? `https://image.tmdb.org/t/p/w780${item.poster_path}`
@@ -576,11 +664,19 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
 
       const weights = { direita: 2.0, cima: 5.0, esquerda: -0.5, baixo: -4.0 };
       const isProbe = $("cardProbe").style.display !== "none";
+      const mType = item.media_type === "tv" ? "tv" : "movie";
+
+      let delta = weights[gesture];
+      if (mType === "tv" && state.consumeMode === "abandonada") delta -= 3;
+      if (mType === "tv" && state.consumeMode === "maratona") delta += 1.5;
+      state.mediaAffinities[mType] = (state.mediaAffinities[mType] || 0) + delta;
+      state.seenIds.add(`${mType}_${item.id}`);
 
       const payload = {
         tmdb_id: item.id,
         titulo: item.title || item.name,
         media_type: item.media_type,
+        match_score: item._matchPct || null,
         gesto: gesture,
         peso: weights[gesture],
         humor_momento: state.mood,
@@ -712,17 +808,18 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       });
     });
 
+    // Sub-Motor Contrastivo + Persistência do DNA + Reordenação imediata da fila
     $("btnAnaliseIA").addEventListener("click", async () => {
       const keys = getKeys();
       if (!keys?.gemini) {
         alert("Conecte a chave do Gemini primeiro em ⚙️ Chaves.");
         return;
       }
-      $("cardInsight").innerHTML = "🧠 <strong>Sub-Motor Contrastivo:</strong> lendo seu histórico...";
+      $("cardInsight").innerHTML = "🧠 <strong>Sub-Motor Contrastivo:</strong> calibrando seu DNA e reordenando a fila...";
       try {
         let hist = [];
         if (db) {
-          const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(20));
+          const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(25));
           const snap = await getDocs(q);
           hist = snap.docs.map(d => d.data());
         }
@@ -745,7 +842,25 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
           return;
         }
         const summary = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Sem resposta da IA.";
-        $("cardInsight").innerHTML = `<strong>Diagnóstico Contrastivo (${hist.length} obras):</strong> ${summary}`;
+        state.dna.resumo_contrastivo = summary;
+
+        if (db) {
+          await setDoc(doc(db, "perfil_dna", "usuario_principal"), {
+            resumo_contrastivo: summary,
+            atualizado_em: new Date().toISOString()
+          }, { merge: true });
+        }
+
+        // Reordena a fila restante com base no DNA recém-calibrado
+        const remaining = state.queue.slice(state.currentIndex);
+        remaining.forEach(scoreCandidate);
+        remaining.sort((a, b) => b._matchPct - a._matchPct);
+        state.queue = [...state.queue.slice(0, state.currentIndex), ...remaining];
+        if (state.queue[state.currentIndex]) {
+          $("cardMatch").textContent = `Match ${state.queue[state.currentIndex]._matchPct || 75}%`;
+        }
+
+        $("cardInsight").innerHTML = `<strong>DNA Calibrado (${hist.length} obras):</strong> ${summary}`;
       } catch (err) {
         $("cardInsight").innerHTML = `❌ <strong>Falha na leitura:</strong> ${err.message}`;
       }
