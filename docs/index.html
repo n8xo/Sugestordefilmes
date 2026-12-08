@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CineRadar — Descoberta por Gêneros</title>
   <style>
     :root {
@@ -27,7 +27,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 10px 12px 14px;
+      padding: 10px 12px 16px;
       overflow-x: hidden;
     }
 
@@ -49,10 +49,9 @@
       border-radius: 10px;
       font-size: 0.8rem;
       cursor: pointer;
-      backdrop-filter: blur(8px);
     }
 
-    /* Barra Superior de Gêneros Moderna e Discreta ("Meio Invisível") */
+    /* Barra Superior de Gêneros Moderna e Discreta */
     .genre-bar {
       width: 100%;
       max-width: 450px;
@@ -70,7 +69,7 @@
       background: rgba(255, 255, 255, 0.025);
       border: 1px solid rgba(255, 255, 255, 0.055);
       color: rgba(148, 160, 178, 0.78);
-      padding: 5px 11px;
+      padding: 6px 11px;
       border-radius: 999px;
       font-size: 0.75rem;
       white-space: nowrap;
@@ -82,9 +81,9 @@
       color: var(--text);
     }
     .genre-chip.active {
-      background: rgba(99, 102, 241, 0.2);
+      background: rgba(99, 102, 241, 0.22);
       color: #e0e7ff;
-      border-color: rgba(99, 102, 241, 0.55);
+      border-color: rgba(99, 102, 241, 0.6);
       font-weight: 600;
     }
 
@@ -104,33 +103,14 @@
       box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
       display: flex;
       flex-direction: column;
-      transition: transform 0.22s ease, opacity 0.22s ease;
+      transition: opacity 0.18s ease;
       position: relative;
-      user-select: none;
-    }
-    .card.dragging { transition: none; }
-
-    .swipe-stamp {
-      position: absolute;
-      top: 54px;
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 6px 14px;
-      border-radius: 10px;
-      font-weight: 900;
-      font-size: 0.92rem;
-      letter-spacing: 1px;
-      z-index: 15;
-      opacity: 0;
-      pointer-events: none;
-      background: rgba(11, 13, 18, 0.9);
-      border: 2px solid #fff;
     }
 
     /* Área de Mídia (Pôster + Trailer Automático) */
     .media-box {
       position: relative;
-      height: 326px;
+      height: 330px;
       background: #090b10;
       overflow: hidden;
     }
@@ -139,7 +119,6 @@
       height: 100%;
       object-fit: cover;
       display: block;
-      pointer-events: none;
     }
     .media-box iframe {
       position: absolute;
@@ -190,42 +169,25 @@
       bottom: 10px;
       right: 10px;
       z-index: 8;
-      background: rgba(11, 13, 18, 0.82);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(11, 13, 18, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       color: var(--text);
-      padding: 5px 10px;
+      padding: 6px 11px;
       border-radius: 999px;
-      font-size: 0.73rem;
+      font-size: 0.74rem;
       font-weight: 600;
       cursor: pointer;
     }
     .audio-toggle.active {
-      border-color: rgba(16, 185, 129, 0.6);
+      border-color: rgba(16, 185, 129, 0.65);
       color: #a7f3d0;
     }
 
-    /* Faixa Dedicada de Gesto (Sem conflito com player ou botões) */
-    .gesture-pad {
-      margin-top: 4px;
-      margin-bottom: 6px;
-      padding: 7px 10px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.025);
-      border: 1px dashed rgba(255, 255, 255, 0.09);
-      text-align: center;
-      font-size: 0.71rem;
-      color: var(--muted);
-      touch-action: none;
-      cursor: grab;
-    }
-    .gesture-pad:active { cursor: grabbing; background: rgba(99, 102, 241, 0.08); }
-
-    .card-body { padding: 12px 15px 15px; }
+    .card-body { padding: 13px 15px 15px; }
     .title { font-size: 1.18rem; font-weight: 800; line-height: 1.2; margin-bottom: 3px; }
     .meta { font-size: 0.77rem; color: var(--muted); margin-bottom: 9px; }
 
-    /* Radar IA Limpo */
+    /* Radar IA */
     .ai-box {
       background: var(--surface);
       border-left: 3px solid rgba(99, 102, 241, 0.8);
@@ -234,7 +196,7 @@
       font-size: 0.81rem;
       line-height: 1.4;
       color: #dce1eb;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
     .ai-box strong { color: #fff; }
 
@@ -244,7 +206,7 @@
       border: 1px solid var(--border-subtle);
       border-radius: 12px;
       padding: 9px 11px;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
     .series-row {
       display: flex;
@@ -257,7 +219,6 @@
       width: 100%;
       accent-color: var(--accent);
       margin-bottom: 7px;
-      touch-action: pan-x;
     }
     .mode-pills {
       display: grid;
@@ -268,9 +229,9 @@
       background: var(--surface-solid);
       border: 1px solid var(--border-subtle);
       color: var(--muted);
-      padding: 5px 4px;
+      padding: 6px 4px;
       border-radius: 8px;
-      font-size: 0.7rem;
+      font-size: 0.71rem;
       cursor: pointer;
     }
     .mode-btn.active {
@@ -280,31 +241,32 @@
       font-weight: 600;
     }
 
-    /* 4 Gestos */
+    /* 4 Botões de Decisão Diretos e Sem Conflito */
     .actions {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 7px;
-      margin-top: 4px;
+      margin-top: 6px;
     }
     .act-btn {
       border: none;
       border-radius: 14px;
-      padding: 11px 5px;
+      padding: 12px 5px;
       font-weight: 700;
-      font-size: 0.74rem;
+      font-size: 0.75rem;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 2px;
-      transition: transform 0.12s;
+      transition: transform 0.12s, opacity 0.15s;
     }
-    .act-btn:active { transform: scale(0.95); }
-    .btn-down { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.65); color: #fca5a5; }
-    .btn-left { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.65); color: #fcd34d; }
-    .btn-up   { background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.65); color: #bae6fd; }
-    .btn-right{ background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.65); color: #a7f3d0; }
+    .act-btn:active { transform: scale(0.96); }
+    .act-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-down { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.65); color: #fca5a5; }
+    .btn-left { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.65); color: #fcd34d; }
+    .btn-up   { background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.65); color: #bae6fd; }
+    .btn-right{ background: rgba(16, 185, 129, 0.17); border: 1px solid rgba(16, 185, 129, 0.65); color: #a7f3d0; }
 
     /* Modal de Configuração (Chaves Locais) */
     .modal {
@@ -395,7 +357,6 @@
   <!-- Cartão Principal -->
   <div class="card-wrap">
     <div class="card" id="swipeCard">
-      <div class="swipe-stamp" id="swipeStamp">QUERO VER</div>
       <div class="media-box" id="mediaBox">
         <img id="cardPoster" src="" alt="Poster" />
         <iframe id="cardTrailer" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
@@ -436,12 +397,7 @@
           </div>
         </div>
 
-        <!-- Área Dedicada de Gesto (Sem conflito com player ou botões) -->
-        <div class="gesture-pad" id="gesturePad">
-          ↕️ ↔️ Arraste aqui para decidir ou use os botões abaixo
-        </div>
-
-        <!-- 4 Gestos -->
+        <!-- 4 Botões de Decisão -->
         <div class="actions">
           <button class="act-btn btn-down" data-gesture="baixo">
             <span>👎 Baixo</span>
@@ -462,7 +418,7 @@
         </div>
       </div>
     </div>
-    <div class="status-line" id="statusLine">Arraste na faixa ou toque nos botões • Nuvem: aguardando</div>
+    <div class="status-line" id="statusLine">Toque nos botões para decidir • Nuvem: aguardando</div>
   </div>
 
   <!-- Modal de Configuração (Salvo apenas no seu celular) -->
@@ -516,7 +472,7 @@
       cardShownAt: Date.now(),
       currentTrailerKey: null,
       soundUnlocked: false,
-      isTransitioning: false,
+      isBusy: false,
       blockedIds: new Set(),
       snoozedUntil: {},
       genreAffinities: {},
@@ -530,6 +486,12 @@
     };
 
     const $ = (id) => document.getElementById(id);
+
+    function setActionsDisabled(disabled) {
+      document.querySelectorAll(".act-btn, .genre-chip").forEach(el => {
+        el.disabled = disabled;
+      });
+    }
 
     function getKeys() {
       try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || null; }
@@ -725,7 +687,7 @@
 
       state.queue = pool;
       state.currentIndex = 0;
-      renderCurrentCard();
+      await renderCurrentCard();
     }
 
     function applyTrailerEmbed(videoKey, withSound) {
@@ -822,7 +784,8 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       }
 
       state.cardShownAt = Date.now();
-      state.isTransitioning = false;
+      state.isBusy = false;
+      setActionsDisabled(false);
 
       const isTv = item.media_type === "tv";
       const title = item.title || item.name;
@@ -850,7 +813,6 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
 
       $("cardInsight").innerHTML = "🔍 Analisando ritmo, nuances e fóruns...";
       $("cardProbe").style.display = "none";
-      $("swipeStamp").style.opacity = "0";
 
       loadAutoTrailer(item, keys);
 
@@ -872,11 +834,13 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
     }
 
     async function handleSwipe(gesture) {
-      if (state.isTransitioning) return;
+      if (state.isBusy) return;
       const item = state.queue[state.currentIndex];
       if (!item) return;
 
-      state.isTransitioning = true;
+      state.isBusy = true;
+      setActionsDisabled(true);
+
       $("cardTrailer").src = "";
       $("mediaBox").classList.remove("playing");
       $("btnAudioToggle").style.display = "none";
@@ -929,15 +893,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       };
 
       const card = $("swipeCard");
-      card.classList.remove("dragging");
-      const dirMap = {
-        direita: "translateX(140px) rotate(8deg)",
-        esquerda: "translateX(-140px) rotate(-8deg)",
-        cima: "translateY(-120px)",
-        baixo: "translateY(120px)"
-      };
-      card.style.transform = dirMap[gesture];
-      card.style.opacity = "0.15";
+      card.style.opacity = "0.25";
 
       if (db) {
         try {
@@ -949,87 +905,19 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         }
       }
 
-      setTimeout(() => {
-        card.style.transform = "none";
+      setTimeout(async () => {
         card.style.opacity = "1";
         state.currentIndex++;
-        renderCurrentCard();
-      }, 220);
+        await renderCurrentCard();
+      }, 180);
     }
 
-    $("btnAudioToggle").addEventListener("click", (e) => {
-      e.stopPropagation();
+    $("btnAudioToggle").addEventListener("click", () => {
       if (!state.currentTrailerKey) return;
       state.soundUnlocked = !state.soundUnlocked;
       applyTrailerEmbed(state.currentTrailerKey, state.soundUnlocked);
       $("btnAudioToggle").textContent = state.soundUnlocked ? "🔊 Som ativo" : "🔇 Som";
       $("btnAudioToggle").classList.toggle("active", state.soundUnlocked);
-    });
-
-    // Gesto isolado na faixa dedicada (sem conflito com o player do YouTube)
-    const padEl = $("gesturePad");
-    const cardEl = $("swipeCard");
-    const stampEl = $("swipeStamp");
-    let startX = 0, startY = 0, dx = 0, dy = 0, tracking = false;
-
-    function detectGesture(x, y) {
-      if (Math.abs(x) > Math.abs(y) && Math.abs(x) > 45) {
-        return x > 0 ? "direita" : "esquerda";
-      }
-      if (Math.abs(y) > Math.abs(x) && Math.abs(y) > 40) {
-        return y < 0 ? "cima" : "baixo";
-      }
-      return null;
-    }
-
-    function updateStamp(gesture) {
-      const labels = {
-        direita: { txt: "💚 QUERO VER", col: "#10b981" },
-        esquerda: { txt: "⏳ ADIA 4 DIAS", col: "#f59e0b" },
-        cima: { txt: "🔥 OBRA-PRIMA", col: "#38bdf8" },
-        baixo: { txt: "👎 REJEITO", col: "#ef4444" }
-      };
-      if (!gesture || !labels[gesture]) {
-        stampEl.style.opacity = "0";
-        return;
-      }
-      stampEl.textContent = labels[gesture].txt;
-      stampEl.style.borderColor = labels[gesture].col;
-      stampEl.style.color = labels[gesture].col;
-      stampEl.style.opacity = "1";
-    }
-
-    padEl.addEventListener("touchstart", (e) => {
-      if (state.isTransitioning) return;
-      const t = e.touches[0];
-      startX = t.clientX;
-      startY = t.clientY;
-      dx = 0; dy = 0;
-      tracking = true;
-      cardEl.classList.add("dragging");
-    }, { passive: true });
-
-    padEl.addEventListener("touchmove", (e) => {
-      if (!tracking || state.isTransitioning) return;
-      const t = e.touches[0];
-      dx = t.clientX - startX;
-      dy = t.clientY - startY;
-      const rot = Math.max(-8, Math.min(8, dx * 0.035));
-      cardEl.style.transform = `translate(${dx * 0.45}px, ${dy * 0.35}px) rotate(${rot}deg)`;
-      updateStamp(detectGesture(dx, dy));
-    }, { passive: true });
-
-    padEl.addEventListener("touchend", () => {
-      if (!tracking) return;
-      tracking = false;
-      cardEl.classList.remove("dragging");
-      stampEl.style.opacity = "0";
-      const chosen = detectGesture(dx, dy);
-      if (chosen) {
-        handleSwipe(chosen);
-      } else {
-        cardEl.style.transform = "none";
-      }
     });
 
     document.querySelectorAll(".act-btn").forEach(btn => {
@@ -1038,12 +926,20 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
 
     document.querySelectorAll(".genre-chip").forEach(chip => {
       chip.addEventListener("click", async () => {
+        if (state.isBusy) return;
+        state.isBusy = true;
+        setActionsDisabled(true);
         document.querySelectorAll(".genre-chip").forEach(c => c.classList.remove("active"));
         chip.classList.add("active");
         state.genreIds = chip.dataset.genre;
         state.genreLabel = chip.dataset.label;
         const keys = getKeys();
-        if (keys) await fetchBatch(keys);
+        if (keys) {
+          await fetchBatch(keys);
+        } else {
+          state.isBusy = false;
+          setActionsDisabled(false);
+        }
       });
     });
 
@@ -1076,7 +972,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         }
 
         if (hist.length === 0) {
-          $("cardInsight").innerHTML = "⚠️ <strong>Sem dados na nuvem ainda:</strong> deslize alguns cartões e tente novamente.";
+          $("cardInsight").innerHTML = "⚠️ <strong>Sem dados na nuvem ainda:</strong> avalie alguns cartões e tente novamente.";
           return;
         }
 
