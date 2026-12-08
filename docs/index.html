@@ -191,7 +191,7 @@
     .title { font-size: 1.18rem; font-weight: 800; line-height: 1.2; margin-bottom: 3px; }
     .meta { font-size: 0.76rem; color: var(--muted); margin-bottom: 9px; }
 
-    /* Radar IA / Motor Híbrido */
+    /* Radar IA / Motor Local */
     .ai-box {
       background: var(--surface);
       border-left: 3px solid rgba(99, 102, 241, 0.8);
@@ -477,6 +477,15 @@
       10749: "Romance", 878: "Ficção Científica", 53: "Suspense", 10752: "Guerra",
       37: "Faroeste", 10759: "Ação & Aventura", 10765: "Sci-Fi & Fantasia"
     };
+    const STOPWORDS = new Set([
+      "para", "com", "uma", "uns", "umas", "que", "por", "dos", "das", "nos", "nas",
+      "sua", "seu", "seus", "suas", "ele", "ela", "eles", "elas", "mais", "menos",
+      "muito", "muita", "muitos", "muitas", "quando", "onde", "como", "sobre", "entre",
+      "depois", "antes", "ainda", "tudo", "nada", "sem", "ser", "estar", "ter", "haver",
+      "fazer", "pode", "vão", "vai", "num", "numa", "pela", "pelo", "pelos", "pelas",
+      "esse", "essa", "isso", "aquele", "aquela", "aquilo", "outro", "outra", "outros",
+      "outras", "mesmo", "mesma", "cada", "todo", "toda", "todos", "todas"
+    ]);
 
     let db = null;
     let unlockTimer = null;
@@ -498,6 +507,9 @@
       genreAffinities: {},
       genreRejectionCount: {},
       mediaAffinities: { movie: 0, tv: 0 },
+      learnedPosTerms: {},
+      learnedNegTerms: {},
+      recentTitles: [],
       dna: {
         regiao: "interior-minas-gerais",
         resumo_contrastivo: "",
@@ -509,6 +521,16 @@
 
     const $ = (id) => document.getElementById(id);
 
+    function tokenizeText(str) {
+      return String(str || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9\s-]/g, " ")
+        .split(/[\s-]+/)
+        .filter(w => w.length >= 4 && !STOPWORDS.has(w));
+    }
+
     function loadAiCooldown() {
       try {
         const until = Number(localStorage.getItem(QUOTA_KEY)) || 0;
@@ -518,7 +540,7 @@
       }
     }
 
-    function triggerAiCooldown(minutes = 10) {
+    function triggerAiCooldown(minutes = 12) {
       const until = Date.now() + minutes * 60 * 1000;
       state.aiCooldownUntil = until;
       try { localStorage.setItem(QUOTA_KEY, String(until)); } catch {}
@@ -632,6 +654,9 @@
       const mediaScores = { movie: 0, tv: 0 };
       const genreScores = {};
       const genreRejections = {};
+      const posTerms = {};
+      const negTerms = {};
+      const titles = [];
       const now = Date.now();
 
       snap.docs.forEach(d => {
@@ -640,6 +665,8 @@
         const ts = data.timestamp ? Date.parse(data.timestamp) : now;
         const ageDays = Math.max(0, (now - (ts || now)) / (24 * 60 * 60 * 1000));
         const timeDecay = Math.exp(-ageDays / 21);
+
+        if (data.titulo) titles.push(String(data.titulo).toLowerCase());
 
         if (data.tmdb_id) {
           if (data.gesto === "esquerda") {
@@ -668,11 +695,21 @@
             }
           });
         }
+
+        const tokens = tokenizeText(data.titulo);
+        if (delta > 0) {
+          tokens.forEach(t => { posTerms[t] = (posTerms[t] || 0) + delta * 0.35; });
+        } else if (delta < 0) {
+          tokens.forEach(t => { negTerms[t] = (negTerms[t] || 0) + Math.abs(delta) * 0.4; });
+        }
       });
 
       state.mediaAffinities = mediaScores;
       state.genreAffinities = genreScores;
       state.genreRejectionCount = genreRejections;
+      state.learnedPosTerms = posTerms;
+      state.learnedNegTerms = negTerms;
+      state.recentTitles = titles.slice(0, 40);
       saveLocalMemory();
     }
 
@@ -695,18 +732,28 @@
 
     function scoreCandidate(item, indexOffset = 0) {
       let score = 56;
+      const reasons = [];
+
       const rating = Number(item.vote_average) || 0;
-      score += Math.min(16, Math.max(-10, (rating - 6.3) * 5.5));
+      const ratingAdj = Math.min(16, Math.max(-10, (rating - 6.3) * 5.5));
+      score += ratingAdj;
+      if (rating >= 7.3) reasons.push(`nota forte (${rating.toFixed(1)})`);
 
       const mType = item.media_type === "tv" ? "tv" : "movie";
       const mediaDelta = state.mediaAffinities[mType] || 0;
-      score += Math.max(-16, Math.min(16, mediaDelta * 0.65));
+      const mediaAdj = Math.max(-16, Math.min(16, mediaDelta * 0.65));
+      score += mediaAdj;
+      if (mediaAdj >= 4) reasons.push(mType === "tv" ? "afinidade com séries" : "afinidade com filmes");
+      if (mediaAdj <= -5) reasons.push(mType === "tv" ? "sinal cauteloso p/ séries" : "sinal cauteloso p/ filmes");
 
       const genres = item.genre_ids || [];
       let genreDelta = 0;
       let rejectionPenalty = 0;
+      const matchedPosGenres = [];
       genres.forEach(gId => {
-        genreDelta += state.genreAffinities[gId] || 0;
+        const gScore = state.genreAffinities[gId] || 0;
+        genreDelta += gScore;
+        if (gScore >= 3 && GENRE_NAMES[gId]) matchedPosGenres.push(GENRE_NAMES[gId]);
         const rejCount = state.genreRejectionCount[gId] || 0;
         if (rejCount >= 2) {
           rejectionPenalty += Math.min(12, rejCount * 2.2);
@@ -714,8 +761,21 @@
       });
       score += Math.max(-15, Math.min(18, genreDelta * 0.55));
       score -= rejectionPenalty;
+      if (matchedPosGenres.length > 0) {
+        reasons.push(`gêneros em alta: ${matchedPosGenres.slice(0, 2).join(", ")}`);
+      }
 
-      const texto = `${item.title || item.name || ""} ${item.overview || ""}`.toLowerCase();
+      const rawText = `${item.title || item.name || ""} ${item.overview || ""}`;
+      const texto = rawText.toLowerCase();
+      const itemTokens = tokenizeText(rawText);
+
+      // Similaridade lexical local com termos aprovados/rejeitados no histórico
+      let lexicalBoost = 0;
+      itemTokens.forEach(tok => {
+        if (state.learnedPosTerms[tok]) lexicalBoost += Math.min(3.5, state.learnedPosTerms[tok] * 0.45);
+        if (state.learnedNegTerms[tok]) lexicalBoost -= Math.min(4.5, state.learnedNegTerms[tok] * 0.5);
+      });
+      score += Math.max(-12, Math.min(12, lexicalBoost));
 
       const dynamicPos = [
         "ação", "aventura", "ficção", "sci-fi", "futuro", "espaço", "herói",
@@ -723,6 +783,7 @@
       ];
       const posHits = dynamicPos.filter(k => texto.includes(k)).length;
       score += Math.min(15, posHits * 2.6);
+      if (posHits >= 2) reasons.push("ritmo/ação em destaque");
 
       if (state.vibe === "impacto") {
         if (genres.some(g => [28, 12, 878, 10759, 10765].includes(g))) score += 10;
@@ -738,11 +799,16 @@
       const negTerms = getNegativeKeywordsFromDNA();
       const negHits = negTerms.filter(k => texto.includes(k)).length;
       const negWeight = state.vibe === "descoberta" ? 2.5 : 4.5;
-      score -= Math.min(24, negHits * negWeight);
+      const negPenalty = Math.min(24, negHits * negWeight);
+      score -= negPenalty;
 
       const varietyJitter = ((indexOffset * 7) % 13) - 6 + (Math.random() * 10 - 5);
       const clamped = Math.max(15, Math.min(99, Math.round(score + varietyJitter * 0.45)));
       item._matchPct = clamped;
+      item._scoreBreakdown = {
+        reasons,
+        hasNegativeFriction: negPenalty >= 6 || rejectionPenalty >= 5
+      };
       return clamped;
     }
 
@@ -750,14 +816,28 @@
       const genres = (item.genre_ids || []).map(id => GENRE_NAMES[id]).filter(Boolean).slice(0, 2);
       const genreStr = genres.length > 0 ? genres.join(" • ") : "Mix Sortido";
       const texto = `${item.title || item.name || ""} ${item.overview || ""}`.toLowerCase();
-      const ritmo = (texto.includes("ação") || texto.includes("missão") || texto.includes("futuro") || texto.includes("aventura"))
-        ? "Ritmo ágil"
-        : (texto.includes("comédia") || texto.includes("humor"))
-          ? "Tom leve e dinâmico"
-          : "Narrativa envolvente";
+
+      let ritmo = "Narrativa envolvente";
+      if (texto.includes("ação") || texto.includes("missão") || texto.includes("futuro") || texto.includes("aventura")) {
+        ritmo = "Ritmo ágil e dinâmico";
+      } else if (texto.includes("comédia") || texto.includes("humor")) {
+        ritmo = "Tom leve e direto";
+      } else if (texto.includes("mistério") || texto.includes("crime") || texto.includes("segredo")) {
+        ritmo = "Tensão e mistério";
+      }
+
+      const breakdown = item._scoreBreakdown || { reasons: [], hasNegativeFriction: false };
+      const signalNote = breakdown.reasons.length > 0
+        ? `Destaque local: ${breakdown.reasons.slice(0, 2).join(" + ")}.`
+        : `Selecionado pelo equilíbrio entre nota e variedade.`;
+      const frictionNote = breakdown.hasNegativeFriction
+        ? " Atenção: contém sinais que costumam gerar cautela no seu histórico."
+        : "";
+
       const sinopse = (item.overview || "").trim();
-      const shortOverview = sinopse.length > 155 ? `${sinopse.slice(0, 152)}...` : (sinopse || "Título selecionado pelo motor híbrido.");
-      return `${ritmo} (${genreStr}) — ${shortOverview}`;
+      const shortOverview = sinopse.length > 130 ? `${sinopse.slice(0, 127)}...` : (sinopse || "Sinopse indisponível no momento.");
+
+      return `${ritmo} (${genreStr}). ${signalNote}${frictionNote} — ${shortOverview}`;
     }
 
     async function fetchBatch(keys) {
@@ -803,6 +883,21 @@
 
         pool.forEach((item, idx) => scoreCandidate(item, idx));
         pool.sort((a, b) => (b._matchPct + (Math.random() * 8 - 4)) - (a._matchPct + (Math.random() * 8 - 4)));
+
+        // Evita repetir o mesmo formato (filme/série) 3 vezes seguidas quando houver alternativa
+        const diversified = [];
+        const rest = [...pool];
+        while (rest.length > 0) {
+          const lastTwo = diversified.slice(-2);
+          const sameTypeTwice = lastTwo.length === 2 && lastTwo[0].media_type === lastTwo[1].media_type;
+          let pickIdx = 0;
+          if (sameTypeTwice) {
+            const altIdx = rest.findIndex(x => x.media_type !== lastTwo[1].media_type);
+            if (altIdx !== -1 && altIdx <= 3) pickIdx = altIdx;
+          }
+          diversified.push(rest.splice(pickIdx, 1)[0]);
+        }
+        pool = diversified;
 
         if (pool.length >= 6 && state.vibe !== "descoberta") {
           const discoveryCandidate = pool.find((x, i) => i > 3 && (x.vote_average || 0) >= 6.8);
@@ -866,7 +961,6 @@
       const year = (item.release_date || item.first_air_date || "").slice(0, 4);
       const tipo = item.media_type === "tv" ? "série" : "filme";
 
-      // 1. Verifica cache no Firestore antes de gastar cota
       if (db) {
         try {
           const cacheRef = doc(db, "cache_foruns", `${item.media_type}_${item.id}`);
@@ -877,7 +971,6 @@
         } catch {}
       }
 
-      // 2. Se a cota estiver em resfriamento, ativa leitura inteligente local sem erro
       if (!isAiAvailable()) {
         return {
           insight: buildSmartLocalInsight(item),
@@ -1031,6 +1124,13 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         }
       });
 
+      const tokens = tokenizeText(`${item.title || item.name || ""} ${item.overview || ""}`);
+      if (delta > 0) {
+        tokens.forEach(t => { state.learnedPosTerms[t] = (state.learnedPosTerms[t] || 0) + delta * 0.35; });
+      } else if (delta < 0) {
+        tokens.forEach(t => { state.learnedNegTerms[t] = (state.learnedNegTerms[t] || 0) + Math.abs(delta) * 0.4; });
+      }
+
       if (gesture === "esquerda") {
         state.snoozedUntil[key] = Date.now() + SNOOZE_MS;
       } else {
@@ -1081,21 +1181,35 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
 
     function runLocalDnaCalibration(hist) {
       const genreTotals = {};
+      const rejectedGenres = {};
+      let highRetentionCount = 0;
+
       hist.forEach(h => {
         const w = Number(h.peso) || 0;
+        if (h.faixa_retencao === "retencao_alta") highRetentionCount++;
         if (Array.isArray(h.generos)) {
           h.generos.forEach(g => {
             genreTotals[g] = (genreTotals[g] || 0) + w;
+            if (h.gesto === "baixo" || h.modo_consumo === "abandonada") {
+              rejectedGenres[g] = (rejectedGenres[g] || 0) + 1;
+            }
           });
         }
       });
+
       const sorted = Object.entries(genreTotals).sort((a, b) => b[1] - a[1]);
       const topLiked = sorted.filter(([, v]) => v > 0).slice(0, 3).map(([g]) => GENRE_NAMES[g]).filter(Boolean);
-      const topAvoided = sorted.filter(([, v]) => v < 0).reverse().slice(0, 3).map(([g]) => GENRE_NAMES[g]).filter(Boolean);
+      const topAvoided = Object.entries(rejectedGenres)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([g]) => GENRE_NAMES[g])
+        .filter(Boolean);
 
       const likedStr = topLiked.length ? topLiked.join(", ") : "ritmo dinâmico e ação";
-      const avoidedStr = topAvoided.length ? topAvoided.join(", ") : "narrativas lentas";
-      return `Afinidade confirmada para ${likedStr}, evitando ${avoidedStr} e títulos com pulo rápido.`;
+      const avoidedStr = topAvoided.length ? topAvoided.join(", ") : "títulos que geram rejeição ou pulo rápido";
+      const retNote = highRetentionCount > 0 ? ` (${highRetentionCount} com retenção alta)` : "";
+
+      return `Leitura local ponderada${retNote}: maior afinidade com ${likedStr}, reduzindo peso para ${avoidedStr}.`;
     }
 
     $("btnAudioToggle").addEventListener("click", () => {
