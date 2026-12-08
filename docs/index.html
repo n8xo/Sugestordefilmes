@@ -713,25 +713,41 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
 
     $("btnAnaliseIA").addEventListener("click", async () => {
       const keys = getKeys();
-      if (!db || !keys?.gemini) {
-        alert("Conecte o Firebase e o Gemini primeiro em ⚙️ Chaves.");
+      if (!keys?.gemini) {
+        alert("Conecte a chave do Gemini primeiro em ⚙️ Chaves.");
         return;
       }
-      $("cardInsight").innerHTML = "🧠 <strong>Sub-Motor Contrastivo:</strong> comparando o que você amou vs. rejeitou...";
-      const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(20));
-      const snap = await getDocs(q);
-      const hist = snap.docs.map(d => d.data());
+      $("cardInsight").innerHTML = "🧠 <strong>Sub-Motor Contrastivo:</strong> lendo seu histórico...";
+      try {
+        let hist = [];
+        if (db) {
+          const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(20));
+          const snap = await getDocs(q);
+          hist = snap.docs.map(d => d.data());
+        }
 
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${keys.gemini}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: `Analise este histórico recente de swipes (gesto cima/direita = positivo, baixo = rejeição, esquerda = adiamento) e resuma em 2 frases diretas qual padrão de ritmo/atmosfera o usuário busca hoje e o que está evitando: ${JSON.stringify(hist)}` }] }]
-        })
-      });
-      const data = await res.json();
-      const summary = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Continue deslizando mais cartões para calibrar.";
-      $("cardInsight").innerHTML = `<strong>Diagnóstico Contrastivo:</strong> ${summary}`;
+        if (hist.length === 0) {
+          $("cardInsight").innerHTML = "⚠️ <strong>Sem dados na nuvem ainda:</strong> deslize alguns cartões e tente novamente.";
+          return;
+        }
+
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${keys.gemini}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `Analise estes ${hist.length} swipes (cima/direita = gostou, baixo = rejeitou, esquerda = adiou) e resuma em 2 frases diretas o padrão de ritmo/atmosfera que o usuário busca e o que evita: ${JSON.stringify(hist)}` }] }]
+          })
+        });
+        const data = await res.json();
+        if (data.error) {
+          $("cardInsight").innerHTML = `❌ <strong>Erro Gemini:</strong> ${data.error.message}`;
+          return;
+        }
+        const summary = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Sem resposta da IA.";
+        $("cardInsight").innerHTML = `<strong>Diagnóstico Contrastivo (${hist.length} obras):</strong> ${summary}`;
+      } catch (err) {
+        $("cardInsight").innerHTML = `❌ <strong>Falha na leitura:</strong> ${err.message}`;
+      }
     });
 
     $("btnConfig").addEventListener("click", () => $("configModal").classList.add("open"));
