@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CineRadar — Descoberta por Gêneros</title>
+  <title>CineRadar — Descoberta Sortida</title>
   <style>
     :root {
       --bg: #0b0d12;
@@ -37,10 +37,10 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 6px;
+      margin-bottom: 10px;
       flex-shrink: 0;
     }
-    .brand { font-weight: 800; font-size: 1.12rem; letter-spacing: -0.4px; }
+    .brand { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.4px; }
     .brand span { color: var(--accent); }
     .icon-btn {
       background: var(--surface);
@@ -50,43 +50,6 @@
       border-radius: 10px;
       font-size: 0.8rem;
       cursor: pointer;
-    }
-
-    /* Barra Superior de Gêneros Moderna e Discreta */
-    .genre-bar {
-      width: 100%;
-      max-width: 450px;
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding: 2px 0 8px;
-      margin-bottom: 6px;
-      scrollbar-width: none;
-      flex-shrink: 0;
-      -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 94%, transparent 100%);
-      mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 94%, transparent 100%);
-    }
-    .genre-bar::-webkit-scrollbar { display: none; }
-    .genre-chip {
-      background: rgba(255, 255, 255, 0.025);
-      border: 1px solid rgba(255, 255, 255, 0.055);
-      color: rgba(148, 160, 178, 0.78);
-      padding: 6px 11px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
-    }
-    .genre-chip:hover {
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text);
-    }
-    .genre-chip.active {
-      background: rgba(99, 102, 241, 0.22);
-      color: #e0e7ff;
-      border-color: rgba(99, 102, 241, 0.6);
-      font-weight: 600;
     }
 
     /* Cartão Principal */
@@ -111,7 +74,7 @@
     /* Área de Mídia (Pôster + Trailer Automático) */
     .media-box {
       position: relative;
-      height: 278px;
+      height: 292px;
       background: #090b10;
       overflow: hidden;
       flex-shrink: 0;
@@ -186,26 +149,26 @@
     }
 
     .card-body {
-      padding: 12px 15px 15px;
+      padding: 13px 15px 15px;
       display: flex;
       flex-direction: column;
       position: relative;
       z-index: 10;
       background: var(--card);
     }
-    .title { font-size: 1.15rem; font-weight: 800; line-height: 1.2; margin-bottom: 3px; }
-    .meta { font-size: 0.76rem; color: var(--muted); margin-bottom: 8px; }
+    .title { font-size: 1.18rem; font-weight: 800; line-height: 1.2; margin-bottom: 3px; }
+    .meta { font-size: 0.76rem; color: var(--muted); margin-bottom: 9px; }
 
     /* Radar IA */
     .ai-box {
       background: var(--surface);
       border-left: 3px solid rgba(99, 102, 241, 0.8);
-      padding: 8px 11px;
+      padding: 9px 11px;
       border-radius: 10px;
-      font-size: 0.8rem;
-      line-height: 1.38;
+      font-size: 0.81rem;
+      line-height: 1.4;
       color: #dce1eb;
-      margin-bottom: 9px;
+      margin-bottom: 10px;
     }
     .ai-box strong { color: #fff; }
 
@@ -215,7 +178,7 @@
       border: 1px solid var(--border-subtle);
       border-radius: 12px;
       padding: 8px 11px;
-      margin-bottom: 9px;
+      margin-bottom: 10px;
     }
     .series-row {
       display: flex;
@@ -250,7 +213,7 @@
       font-weight: 600;
     }
 
-    /* 4 Botões de Decisão Sempre Visíveis e Clicáveis */
+    /* 4 Botões de Decisão */
     .actions {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -344,29 +307,6 @@
       <button class="icon-btn" id="btnConfig">⚙️ Chaves</button>
     </div>
   </header>
-
-  <!-- Barra Superior de Gêneros Moderna e Discreta -->
-  <div class="genre-bar" id="genreBar">
-    <button class="genre-chip active" data-genre="all" data-label="Todos">✨ Todos</button>
-    <button class="genre-chip" data-genre="18" data-label="Drama">🎭 Drama</button>
-    <button class="genre-chip" data-genre="28,10759" data-label="Ação">💥 Ação</button>
-    <button class="genre-chip" data-genre="12,10759" data-label="Aventura">🧭 Aventura</button>
-    <button class="genre-chip" data-genre="878,10765" data-label="Ficção Científica">🚀 Ficção Científica</button>
-    <button class="genre-chip" data-genre="14,10765" data-label="Fantasia">🐉 Fantasia</button>
-    <button class="genre-chip" data-genre="53" data-label="Suspense">🔪 Suspense</button>
-    <button class="genre-chip" data-genre="9648" data-label="Mistério">🕵️ Mistério</button>
-    <button class="genre-chip" data-genre="80" data-label="Crime">🚨 Crime</button>
-    <button class="genre-chip" data-genre="27" data-label="Terror">👻 Terror</button>
-    <button class="genre-chip" data-genre="10749" data-label="Romance">💘 Romance</button>
-    <button class="genre-chip" data-genre="35" data-label="Comédia">😂 Comédia</button>
-    <button class="genre-chip" data-genre="16" data-label="Animação">🎨 Animação</button>
-    <button class="genre-chip" data-genre="10751" data-label="Família">👨‍👩‍👧 Família</button>
-    <button class="genre-chip" data-genre="99" data-label="Documentário">🎥 Documentário</button>
-    <button class="genre-chip" data-genre="36" data-label="História">📜 História</button>
-    <button class="genre-chip" data-genre="10752,10768" data-label="Guerra">⚔️ Guerra</button>
-    <button class="genre-chip" data-genre="37" data-label="Faroeste">🤠 Faroeste</button>
-    <button class="genre-chip" data-genre="10402" data-label="Música">🎵 Música</button>
-  </div>
 
   <!-- Cartão Principal -->
   <div class="card-wrap">
@@ -478,8 +418,6 @@
     let unlockTimer = null;
 
     let state = {
-      genreIds: "all",
-      genreLabel: "Todos",
       queue: [],
       currentIndex: 0,
       season: 1,
@@ -526,7 +464,7 @@
         btn.style.opacity = "0.75";
       });
       if (unlockTimer) clearTimeout(unlockTimer);
-      unlockTimer = setTimeout(releaseControls, 1600);
+      unlockTimer = setTimeout(releaseControls, 1500);
     }
 
     function getKeys() {
@@ -638,28 +576,28 @@
       saveLocalMemory();
     }
 
-    function scoreCandidate(item) {
-      let score = 55;
+    function scoreCandidate(item, indexOffset = 0) {
+      let score = 56;
       const rating = Number(item.vote_average) || 0;
       score += Math.min(18, Math.max(-10, (rating - 6.2) * 6));
 
       const mType = item.media_type === "tv" ? "tv" : "movie";
       const mediaDelta = state.mediaAffinities[mType] || 0;
-      score += Math.max(-16, Math.min(16, mediaDelta * 0.7));
+      score += Math.max(-15, Math.min(15, mediaDelta * 0.65));
 
       const genres = item.genre_ids || [];
       let genreDelta = 0;
       genres.forEach(gId => {
         genreDelta += state.genreAffinities[gId] || 0;
       });
-      score += Math.max(-15, Math.min(18, genreDelta * 0.6));
+      score += Math.max(-14, Math.min(17, genreDelta * 0.55));
 
       const resumo = (state.dna.resumo_contrastivo || "").toLowerCase();
       const texto = `${item.title || item.name || ""} ${item.overview || ""}`.toLowerCase();
 
       const subtlePos = [
         "detetive", "investig", "mistério", "crime", "ação", "persegui", "agente",
-        "sobrenatural", "fantasma", "herói", "humor", "ironia", "dupla"
+        "sobrenatural", "fantasma", "herói", "humor", "ironia", "dupla", "aventura"
       ];
       const posHits = subtlePos.filter(k => texto.includes(k)).length;
       score += Math.min(14, posHits * 2.5);
@@ -671,63 +609,58 @@
       const heavyHits = slowOrHeavy.filter(k => texto.includes(k)).length;
 
       if (resumo.includes("contemplativo") || resumo.includes("melanc") || resumo.includes("lentos") || resumo.includes("psicológicos")) {
-        score -= Math.min(22, heavyHits * 6);
+        score -= Math.min(20, heavyHits * 5.5);
       } else {
         score -= Math.min(10, heavyHits * 3);
       }
 
-      if (resumo.includes("drama") && resumo.includes("rejeita") && genres.includes(18) && !genres.includes(28) && !genres.includes(9648) && !genres.includes(35)) {
-        score -= 12;
-      }
-
-      const clamped = Math.max(15, Math.min(99, Math.round(score)));
+      // Variedade intencional para manter a fila sortida sem bolha rígida
+      const varietyJitter = ((indexOffset * 7) % 13) - 6 + (Math.random() * 10 - 5);
+      const clamped = Math.max(18, Math.min(99, Math.round(score + varietyJitter * 0.45)));
       item._matchPct = clamped;
       return clamped;
     }
 
     async function fetchBatch(keys) {
-      const page = Math.floor(Math.random() * 15) + 1;
-      const genreParam = state.genreIds === "all" ? "" : `&with_genres=${encodeURIComponent(state.genreIds)}`;
+      const pageA = Math.floor(Math.random() * 18) + 1;
+      const pageB = ((pageA + 5) % 18) + 1;
 
       try {
-        const [moviesRes, tvRes] = await Promise.all([
-          fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${page}`).then(r => r.json()),
-          fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${page}`).then(r => r.json())
+        const [moviesA, moviesB, tvA, tvB] = await Promise.all([
+          fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc&page=${pageA}`).then(r => r.json()),
+          fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=vote_count.desc&page=${pageB}`).then(r => r.json()),
+          fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc&page=${pageA}`).then(r => r.json()),
+          fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=vote_count.desc&page=${pageB}`).then(r => r.json())
         ]);
 
-        const combined = [
-          ...(moviesRes.results || []).slice(0, 10).map(m => ({ ...m, media_type: "movie" })),
-          ...(tvRes.results || []).slice(0, 10).map(t => ({ ...t, media_type: "tv" }))
+        const rawList = [
+          ...(moviesA.results || []).slice(0, 7).map(m => ({ ...m, media_type: "movie" })),
+          ...(tvA.results || []).slice(0, 7).map(t => ({ ...t, media_type: "tv" })),
+          ...(moviesB.results || []).slice(0, 7).map(m => ({ ...m, media_type: "movie" })),
+          ...(tvB.results || []).slice(0, 7).map(t => ({ ...t, media_type: "tv" }))
         ];
 
-        let pool = combined.filter(isItemAvailable);
+        const seenInBatch = new Set();
+        let pool = rawList.filter(item => {
+          const k = `${item.media_type}_${item.id}`;
+          if (seenInBatch.has(k)) return false;
+          seenInBatch.add(k);
+          return isItemAvailable(item);
+        });
 
         if (pool.length === 0) {
-          const altPage = ((page + 4) % 15) + 1;
-          const [altM, altT] = await Promise.all([
-            fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${altPage}`).then(r => r.json()),
-            fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${altPage}`).then(r => r.json())
-          ]);
-          const altCombined = [
-            ...(altM.results || []).slice(0, 10).map(m => ({ ...m, media_type: "movie" })),
-            ...(altT.results || []).slice(0, 10).map(t => ({ ...t, media_type: "tv" }))
-          ];
-          pool = altCombined.filter(isItemAvailable);
+          pool = rawList.filter((item, idx, arr) => arr.findIndex(x => x.media_type === item.media_type && x.id === item.id) === idx);
         }
 
-        if (pool.length === 0) {
-          pool = combined;
-        }
-
-        pool.forEach(scoreCandidate);
-        pool.sort((a, b) => (b._matchPct + (Math.random() * 6 - 3)) - (a._matchPct + (Math.random() * 6 - 3)));
+        pool.forEach((item, idx) => scoreCandidate(item, idx));
+        pool.sort((a, b) => (b._matchPct + (Math.random() * 8 - 4)) - (a._matchPct + (Math.random() * 8 - 4)));
 
         state.queue = pool;
         state.currentIndex = 0;
         await renderCurrentCard();
       } catch {
         releaseControls();
-        $("cardInsight").textContent = "Não foi possível carregar o gênero agora. Tente tocar novamente.";
+        $("cardInsight").textContent = "Não foi possível carregar novas recomendações agora.";
       }
     }
 
@@ -785,7 +718,7 @@
         ? `Perfil do usuário: ${state.dna.resumo_contrastivo}`
         : `Usuário eclético em ${state.dna.regiao} que aprecia mistério, investigação, ação dinâmica, humor sagaz e sobrenatural.`;
 
-      const prompt = `Analise rapidamente a obra "${title}" (${year}, ${tipo}) dentro do gênero "${state.genreLabel}". ${dnaHint}
+      const prompt = `Analise rapidamente a obra "${title}" (${year}, ${tipo}) dentro de um feed sortido. ${dnaHint}
 Responda APENAS em JSON válido neste formato exato:
 {
   "insight": "1 frase curta sobre ritmo, tom/nuance (ex: ágil, investigativo, denso, contemplativo) e consenso real de fóruns",
@@ -833,7 +766,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       const year = (item.release_date || item.first_air_date || "").slice(0, 4);
 
       $("cardTitle").textContent = title;
-      $("cardMeta").textContent = `${year} • Gênero: ${state.genreLabel} • ${state.dna.regiao}`;
+      $("cardMeta").textContent = `${year} • Mix Sortido • ${state.dna.regiao}`;
       $("cardType").textContent = isTv ? "Série" : "Filme";
       $("cardMatch").textContent = `Match ${item._matchPct || 75}%`;
       $("cardScore").textContent = `★ ${(item.vote_average || 0).toFixed(1)}`;
@@ -916,7 +849,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         tmdb_id: item.id,
         titulo: item.title || item.name,
         media_type: item.media_type,
-        genero_aba: state.genreLabel,
+        genero_aba: "Mix Sortido",
         generos: genres,
         match_score: item._matchPct || null,
         gesto: gesture,
@@ -962,25 +895,6 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
 
     document.querySelectorAll(".act-btn").forEach(btn => {
       btn.addEventListener("click", () => handleSwipe(btn.dataset.gesture));
-    });
-
-    document.querySelectorAll(".genre-chip").forEach(chip => {
-      chip.addEventListener("click", async () => {
-        document.querySelectorAll(".genre-chip").forEach(c => c.classList.remove("active"));
-        chip.classList.add("active");
-        state.genreIds = chip.dataset.genre;
-        state.genreLabel = chip.dataset.label;
-        releaseControls();
-        $("cardTrailer").src = "";
-        $("mediaBox").classList.remove("playing");
-        $("btnAudioToggle").style.display = "none";
-        $("cardInsight").innerHTML = `⏳ Carregando títulos de <strong>${state.genreLabel}</strong>...`;
-
-        const keys = getKeys();
-        if (keys) {
-          await fetchBatch(keys);
-        }
-      });
     });
 
     $("seasonSlider").addEventListener("input", (e) => {
@@ -1039,7 +953,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         }
 
         const remaining = state.queue.slice(state.currentIndex).filter(isItemAvailable);
-        remaining.forEach(scoreCandidate);
+        remaining.forEach((item, idx) => scoreCandidate(item, idx));
         remaining.sort((a, b) => b._matchPct - a._matchPct);
         state.queue = [state.queue[state.currentIndex], ...remaining].filter(Boolean);
         if (state.queue[state.currentIndex]) {
