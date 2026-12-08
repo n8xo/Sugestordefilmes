@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CineRadar — Descoberta Sortida</title>
+  <title>CineRadar — Motor de Descoberta</title>
   <style>
     :root {
       --bg: #0b0d12;
@@ -37,7 +37,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       flex-shrink: 0;
     }
     .brand { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.4px; }
@@ -50,6 +50,37 @@
       border-radius: 10px;
       font-size: 0.8rem;
       cursor: pointer;
+    }
+
+    /* Faixa Discreta de Vibe do Momento */
+    .vibe-bar {
+      width: 100%;
+      max-width: 450px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+    .vibe-chip {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      color: rgba(148, 160, 178, 0.82);
+      padding: 6px 5px;
+      border-radius: 10px;
+      font-size: 0.7rem;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+    .vibe-chip.active {
+      background: rgba(99, 102, 241, 0.22);
+      color: #e0e7ff;
+      border-color: rgba(99, 102, 241, 0.6);
+      font-weight: 600;
     }
 
     /* Cartão Principal */
@@ -74,7 +105,7 @@
     /* Área de Mídia (Pôster + Trailer Automático) */
     .media-box {
       position: relative;
-      height: 292px;
+      height: 288px;
       background: #090b10;
       overflow: hidden;
       flex-shrink: 0;
@@ -127,6 +158,7 @@
       border: 1px solid rgba(255,255,255,0.1);
     }
     .badge.match { border-color: rgba(129, 140, 248, 0.55); color: #c7d2fe; }
+    .badge.discovery { border-color: rgba(56, 189, 248, 0.55); color: #bae6fd; }
     .badge.probe { border-color: rgba(245, 158, 11, 0.6); color: #fcd34d; }
 
     .audio-toggle {
@@ -308,6 +340,14 @@
     </div>
   </header>
 
+  <!-- Vibe do Momento (Contexto Contextual sem Pesos de Gênero) -->
+  <div class="vibe-bar" id="vibeBar">
+    <button class="vibe-chip active" data-vibe="auto" data-label="Auto">⚡ Auto</button>
+    <button class="vibe-chip" data-vibe="impacto" data-label="Impacto">🔥 Impacto</button>
+    <button class="vibe-chip" data-vibe="leve" data-label="Leve/Humor">😂 Leve/Humor</button>
+    <button class="vibe-chip" data-vibe="descoberta" data-label="Descoberta">🧭 Descoberta</button>
+  </div>
+
   <!-- Cartão Principal -->
   <div class="card-wrap">
     <div class="card" id="swipeCard">
@@ -319,6 +359,7 @@
           <div class="badge-group">
             <span class="badge" id="cardType">Filme</span>
             <span class="badge match" id="cardMatch">Match --%</span>
+            <span class="badge discovery" id="cardDiscovery" style="display:none;">🧭 Descoberta</span>
           </div>
           <div class="badge-group">
             <span class="badge probe" id="cardProbe" style="display:none;">🛡️ Quarentena</span>
@@ -418,6 +459,8 @@
     let unlockTimer = null;
 
     let state = {
+      vibe: "auto",
+      vibeLabel: "Auto",
       queue: [],
       currentIndex: 0,
       season: 1,
@@ -548,6 +591,9 @@
         const data = d.data();
         const key = `${data.media_type || "movie"}_${data.tmdb_id}`;
         const ts = data.timestamp ? Date.parse(data.timestamp) : now;
+        const ageDays = Math.max(0, (now - (ts || now)) / (24 * 60 * 60 * 1000));
+        // Decaimento temporal suave: interações recentes pesam mais sem apagar o histórico
+        const timeDecay = Math.exp(-ageDays / 21);
 
         if (data.tmdb_id) {
           if (data.gesto === "esquerda") {
@@ -561,7 +607,7 @@
         }
 
         const mType = data.media_type === "tv" ? "tv" : "movie";
-        let delta = Number(data.peso) || 0;
+        let delta = (Number(data.peso) || 0) * (0.45 + 0.55 * timeDecay);
         if (data.modo_consumo === "abandonada") delta -= 3;
         if (data.modo_consumo === "maratona") delta += 1.5;
         if (data.faixa_retencao === "retencao_alta") delta += 1.2;
@@ -619,3 +665,494 @@
         if (rejCount >= 2) {
           rejectionPenalty += Math.min(12, rejCount * 2.2);
         }
+      });
+      score += Math.max(-15, Math.min(18, genreDelta * 0.55));
+      score -= rejectionPenalty;
+
+      const texto = `${item.title || item.name || ""} ${item.overview || ""}`.toLowerCase();
+
+      const dynamicPos = [
+        "ação", "aventura", "ficção", "sci-fi", "futuro", "espaço", "herói",
+        "humor", "comédia", "ironia", "dupla", "sobreviv", "missão", "adrenalina"
+      ];
+      const posHits = dynamicPos.filter(k => texto.includes(k)).length;
+      score += Math.min(15, posHits * 2.6);
+
+      // Ajuste contextual pela Vibe do Momento
+      if (state.vibe === "impacto") {
+        if (genres.some(g => [28, 12, 878, 10759, 10765].includes(g))) score += 10;
+        if (texto.includes("ação") || texto.includes("missão") || texto.includes("futuro") || texto.includes("batalha")) score += 6;
+      } else if (state.vibe === "leve") {
+        if (genres.some(g => [35, 16, 10751].includes(g))) score += 11;
+        if (texto.includes("comédia") || texto.includes("humor") || texto.includes("aventura")) score += 6;
+      } else if (state.vibe === "descoberta") {
+        // Serendipity controlada: favorece títulos com boa nota mas fora do padrão mais óbvio
+        if (rating >= 7.0 && !genres.includes(28)) score += 8;
+        item._isDiscovery = true;
+      }
+
+      const negTerms = getNegativeKeywordsFromDNA();
+      const negHits = negTerms.filter(k => texto.includes(k)).length;
+      const negWeight = state.vibe === "descoberta" ? 2.5 : 4.5;
+      score -= Math.min(24, negHits * negWeight);
+
+      const varietyJitter = ((indexOffset * 7) % 13) - 6 + (Math.random() * 10 - 5);
+      const clamped = Math.max(15, Math.min(99, Math.round(score + varietyJitter * 0.45)));
+      item._matchPct = clamped;
+      return clamped;
+    }
+
+    async function fetchBatch(keys) {
+      const pageA = Math.floor(Math.random() * 18) + 1;
+      const pageB = ((pageA + 6) % 18) + 1;
+
+      const totalRej = Object.values(state.genreRejectionCount).reduce((acc, v) => acc + v, 0);
+      let genreFilterParam = "";
+      if (state.vibe === "impacto") {
+        genreFilterParam = "&with_genres=28,12,878,10759,10765";
+      } else if (state.vibe === "leve") {
+        genreFilterParam = "&with_genres=35,16,10751";
+      } else if (state.vibe === "auto" && totalRej >= 6 && Math.random() < 0.5) {
+        genreFilterParam = "&with_genres=28,12,878,35,14";
+      }
+
+      try {
+        const [moviesA, moviesB, tvA, tvB] = await Promise.all([
+          fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreFilterParam}&page=${pageA}`).then(r => r.json()),
+          fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=vote_count.desc&page=${pageB}`).then(r => r.json()),
+          fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreFilterParam}&page=${pageA}`).then(r => r.json()),
+          fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=vote_count.desc&page=${pageB}`).then(r => r.json())
+        ]);
+
+        const rawList = [
+          ...(moviesA.results || []).slice(0, 7).map(m => ({ ...m, media_type: "movie" })),
+          ...(tvA.results || []).slice(0, 7).map(t => ({ ...t, media_type: "tv" })),
+          ...(moviesB.results || []).slice(0, 7).map(m => ({ ...m, media_type: "movie" })),
+          ...(tvB.results || []).slice(0, 7).map(t => ({ ...t, media_type: "tv" }))
+        ];
+
+        const seenInBatch = new Set();
+        let pool = rawList.filter(item => {
+          const k = `${item.media_type}_${item.id}`;
+          if (seenInBatch.has(k)) return false;
+          seenInBatch.add(k);
+          return isItemAvailable(item);
+        });
+
+        if (pool.length === 0) {
+          pool = rawList.filter((item, idx, arr) => arr.findIndex(x => x.media_type === item.media_type && x.id === item.id) === idx);
+        }
+
+        pool.forEach((item, idx) => scoreCandidate(item, idx));
+        pool.sort((a, b) => (b._matchPct + (Math.random() * 8 - 4)) - (a._matchPct + (Math.random() * 8 - 4)));
+
+        // Injeta cerca de 20% de descoberta fora da curva para evitar bolha de streaming
+        if (pool.length >= 6 && state.vibe !== "descoberta") {
+          const discoveryCandidate = pool.find((x, i) => i > 3 && (x.vote_average || 0) >= 6.8);
+          if (discoveryCandidate) {
+            discoveryCandidate._isDiscovery = true;
+            pool = pool.filter(x => x !== discoveryCandidate);
+            pool.splice(4, 0, discoveryCandidate);
+          }
+        }
+
+        state.queue = pool;
+        state.currentIndex = 0;
+        await renderCurrentCard();
+      } catch {
+        releaseControls();
+        $("cardInsight").textContent = "Não foi possível carregar novas recomendações agora.";
+      }
+    }
+
+    function applyTrailerEmbed(videoKey, withSound) {
+      const iframe = $("cardTrailer");
+      const muteFlag = withSound ? 0 : 1;
+      iframe.src = `https://www.youtube.com/embed/${videoKey}?autoplay=1&mute=${muteFlag}&playsinline=1&controls=0&rel=0&modestbranding=1`;
+    }
+
+    async function loadAutoTrailer(item, keys) {
+      const iframe = $("cardTrailer");
+      const mediaBox = $("mediaBox");
+      const audioBtn = $("btnAudioToggle");
+      iframe.src = "";
+      mediaBox.classList.remove("playing");
+      audioBtn.style.display = "none";
+      state.currentTrailerKey = null;
+
+      if (!keys?.tmdb) return;
+
+      try {
+        const endpoint = item.media_type === "tv" ? "tv" : "movie";
+        let res = await fetch(`https://api.themoviedb.org/3/${endpoint}/${item.id}/videos?api_key=${keys.tmdb}&language=pt-BR`).then(r => r.json());
+        let vids = (res.results || []).filter(v => v.site === "YouTube");
+
+        if (vids.length === 0) {
+          res = await fetch(`https://api.themoviedb.org/3/${endpoint}/${item.id}/videos?api_key=${keys.tmdb}&language=en-US`).then(r => r.json());
+          vids = (res.results || []).filter(v => v.site === "YouTube");
+        }
+
+        const trailer = vids.find(v => v.type === "Trailer") || vids.find(v => v.type === "Teaser") || vids[0];
+        if (trailer?.key) {
+          state.currentTrailerKey = trailer.key;
+          applyTrailerEmbed(trailer.key, state.soundUnlocked);
+          mediaBox.classList.add("playing");
+          audioBtn.style.display = "inline-block";
+          audioBtn.textContent = state.soundUnlocked ? "🔊 Som ativo" : "🔇 Som";
+          audioBtn.classList.toggle("active", state.soundUnlocked);
+        }
+      } catch {}
+    }
+
+    async function enrichWithGemini(item, keys) {
+      const title = item.title || item.name;
+      const year = (item.release_date || item.first_air_date || "").slice(0, 4);
+      const tipo = item.media_type === "tv" ? "série" : "filme";
+
+      if (db) {
+        const cacheRef = doc(db, "cache_foruns", `${item.media_type}_${item.id}`);
+        const cached = await getDoc(cacheRef);
+        if (cached.exists()) return cached.data();
+      }
+
+      const dnaHint = state.dna.resumo_contrastivo
+        ? `Perfil do usuário: ${state.dna.resumo_contrastivo}`
+        : `Usuário eclético em ${state.dna.regiao} que prefere ritmo dinâmico, impacto, ação/sci-fi/comédias dramáticas e evita ritmo lento ou premissas arrastadas.`;
+
+      const prompt = `Analise rapidamente a obra "${title}" (${year}, ${tipo}) no contexto da vibe "${state.vibeLabel}". ${dnaHint}
+Responda APENAS em JSON válido neste formato exato:
+{
+  "insight": "1 frase curta sobre ritmo, tom/nuance (ex: ágil, investigativo, denso, contemplativo) e consenso real de fóruns",
+  "alerta_grave": false
+}
+Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de grande repercussão nacional/internacional envolvendo protagonista/diretor principal (ignore fofocas comuns).`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${keys.gemini}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            tools: [{ google_search: {} }]
+          })
+        });
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : { insight: item.overview || "Sem resumo disponível.", alerta_grave: false };
+
+        if (db) {
+          await setDoc(doc(db, "cache_foruns", `${item.media_type}_${item.id}`), parsed);
+        }
+        return parsed;
+      } catch {
+        return { insight: item.overview || "Sinopse carregada via TMDB.", alerta_grave: false };
+      }
+    }
+
+    async function renderCurrentCard() {
+      const keys = getKeys();
+      const item = state.queue[state.currentIndex];
+      if (!item) {
+        if (keys) await fetchBatch(keys);
+        else releaseControls();
+        return;
+      }
+
+      state.cardShownAt = Date.now();
+      releaseControls();
+
+      const isTv = item.media_type === "tv";
+      const title = item.title || item.name;
+      const year = (item.release_date || item.first_air_date || "").slice(0, 4);
+
+      $("cardTitle").textContent = title;
+      $("cardMeta").textContent = `${year} • Vibe: ${state.vibeLabel} • ${state.dna.regiao}`;
+      $("cardType").textContent = isTv ? "Série" : "Filme";
+      $("cardMatch").textContent = `Match ${item._matchPct || 75}%`;
+      $("cardDiscovery").style.display = item._isDiscovery ? "inline-block" : "none";
+      $("cardScore").textContent = `★ ${(item.vote_average || 0).toFixed(1)}`;
+      $("cardPoster").src = item.poster_path
+        ? `https://image.tmdb.org/t/p/w780${item.poster_path}`
+        : "https://via.placeholder.com/500x750/151922/94a0b2?text=Sem+Poster";
+
+      if (isTv) {
+        $("seriesControls").style.display = "block";
+        state.season = 1;
+        $("seasonSlider").max = 12;
+        $("seasonSlider").value = 1;
+        $("seasonLabel").textContent = "T1";
+        $("totalSeasonsLabel").textContent = "ajuste onde parou";
+      } else {
+        $("seriesControls").style.display = "none";
+      }
+
+      $("cardInsight").innerHTML = "🔍 Analisando ritmo, nuances e fóruns...";
+      $("cardProbe").style.display = "none";
+
+      loadAutoTrailer(item, keys);
+
+      if (keys?.gemini) {
+        const aiData = await enrichWithGemini(item, keys);
+        $("cardInsight").innerHTML = `<strong>Radar IA:</strong> ${aiData.insight}`;
+        if (aiData.alerta_grave) {
+          $("cardProbe").style.display = "inline-block";
+        }
+      } else {
+        $("cardInsight").textContent = item.overview || "Sem sinopse.";
+      }
+    }
+
+    function classifyRetention(elapsedMs) {
+      if (elapsedMs < 4000) return "pulo_rapido";
+      if (elapsedMs < 12000) return "analise_curta";
+      return "retencao_alta";
+    }
+
+    async function handleSwipe(gesture) {
+      if (state.isBusy) return;
+      const item = state.queue[state.currentIndex];
+      if (!item) return;
+
+      holdControlsBriefly();
+
+      $("cardTrailer").src = "";
+      $("mediaBox").classList.remove("playing");
+      $("btnAudioToggle").style.display = "none";
+
+      const elapsedMs = Math.max(0, Date.now() - state.cardShownAt);
+      const retentionBand = classifyRetention(elapsedMs);
+
+      const weights = { direita: 2.0, cima: 5.0, esquerda: -0.5, baixo: -4.0 };
+      const isProbe = $("cardProbe").style.display !== "none";
+      const mType = item.media_type === "tv" ? "tv" : "movie";
+      const genres = item.genre_ids || [];
+      const key = `${mType}_${item.id}`;
+
+      let delta = weights[gesture];
+      if (mType === "tv" && state.consumeMode === "abandonada") delta -= 3;
+      if (mType === "tv" && state.consumeMode === "maratona") delta += 1.5;
+      if (retentionBand === "retencao_alta") delta += 1.2;
+      if (retentionBand === "pulo_rapido" && (gesture === "baixo" || gesture === "esquerda")) delta -= 1.0;
+
+      state.mediaAffinities[mType] = (state.mediaAffinities[mType] || 0) + delta;
+      genres.forEach(gId => {
+        state.genreAffinities[gId] = (state.genreAffinities[gId] || 0) + delta;
+        if (gesture === "baixo" || (gesture === "esquerda" && retentionBand === "pulo_rapido")) {
+          state.genreRejectionCount[gId] = (state.genreRejectionCount[gId] || 0) + 1;
+        }
+      });
+
+      if (gesture === "esquerda") {
+        state.snoozedUntil[key] = Date.now() + SNOOZE_MS;
+      } else {
+        state.blockedIds.add(key);
+      }
+      saveLocalMemory();
+
+      const payload = {
+        tmdb_id: item.id,
+        titulo: item.title || item.name,
+        media_type: item.media_type,
+        vibe_momento: state.vibeLabel,
+        descoberta_serendipity: Boolean(item._isDiscovery),
+        generos: genres,
+        match_score: item._matchPct || null,
+        gesto: gesture,
+        peso: weights[gesture],
+        tempo_exposicao_ms: elapsedMs,
+        faixa_retencao: retentionBand,
+        teve_trailer_auto: Boolean(state.currentTrailerKey),
+        snooze_ate: gesture === "esquerda" ? new Date(Date.now() + SNOOZE_MS).toISOString() : null,
+        regiao: state.dna.regiao,
+        sonda_quarentena_ativa: isProbe,
+        temporada_atual: item.media_type === "tv" ? state.season : null,
+        modo_consumo: item.media_type === "tv" ? state.consumeMode : null,
+        timestamp: new Date().toISOString()
+      };
+
+      const card = $("swipeCard");
+      card.style.opacity = "0.25";
+
+      if (db) {
+        try {
+          await addDoc(collection(db, "interacoes"), payload);
+          const tagInfo = gesture === "esquerda" ? "adiana por 4d" : gesture;
+          $("statusLine").textContent = `Salvo na nuvem: ${payload.titulo} (${tagInfo})`;
+        } catch (e) {
+          $("statusLine").textContent = "Erro ao gravar no Firestore (verifique modo teste)";
+        }
+      }
+
+      setTimeout(async () => {
+        card.style.opacity = "1";
+        state.currentIndex++;
+        await renderCurrentCard();
+      }, 160);
+    }
+
+    $("btnAudioToggle").addEventListener("click", () => {
+      if (!state.currentTrailerKey) return;
+      state.soundUnlocked = !state.soundUnlocked;
+      applyTrailerEmbed(state.currentTrailerKey, state.soundUnlocked);
+      $("btnAudioToggle").textContent = state.soundUnlocked ? "🔊 Som ativo" : "🔇 Som";
+      $("btnAudioToggle").classList.toggle("active", state.soundUnlocked);
+    });
+
+    document.querySelectorAll(".act-btn").forEach(btn => {
+      btn.addEventListener("click", () => handleSwipe(btn.dataset.gesture));
+    });
+
+    document.querySelectorAll(".vibe-chip").forEach(chip => {
+      chip.addEventListener("click", async () => {
+        document.querySelectorAll(".vibe-chip").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        state.vibe = chip.dataset.vibe;
+        state.vibeLabel = chip.dataset.label;
+        releaseControls();
+        $("cardTrailer").src = "";
+        $("mediaBox").classList.remove("playing");
+        $("btnAudioToggle").style.display = "none";
+        $("cardInsight").innerHTML = `⚡ Ajustando fila para a vibe <strong>${state.vibeLabel}</strong>...`;
+
+        const keys = getKeys();
+        if (keys) {
+          await fetchBatch(keys);
+        }
+      });
+    });
+
+    $("seasonSlider").addEventListener("input", (e) => {
+      state.season = Number(e.target.value);
+      $("seasonLabel").textContent = `T${state.season}`;
+    });
+
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.consumeMode = btn.dataset.mode;
+      });
+    });
+
+    $("btnAnaliseIA").addEventListener("click", async () => {
+      const keys = getKeys();
+      if (!keys?.gemini) {
+        alert("Conecte a chave do Gemini primeiro em ⚙️ Chaves.");
+        return;
+      }
+      $("cardInsight").innerHTML = "🧠 <strong>Motor Contrastivo + Busca Web:</strong> analisando recusas, adiamentos e retenção...";
+      try {
+        let hist = [];
+        if (db) {
+          const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(45));
+          const snap = await getDocs(q);
+          hist = snap.docs.map(d => d.data());
+        }
+
+        if (hist.length === 0) {
+          $("cardInsight").innerHTML = "⚠️ <strong>Sem dados na nuvem ainda:</strong> avalie alguns cartões e tente novamente.";
+          return;
+        }
+
+        const rejectedItems = hist.filter(h => h.gesto === "baixo" || h.gesto === "esquerda" || h.faixa_retencao === "pulo_rapido");
+        const acceptedItems = hist.filter(h => h.gesto === "cima" || h.gesto === "direita" || h.faixa_retencao === "retencao_alta");
+
+        const prompt = `Use busca na web para investigar o ritmo, tom, estilo narrativo e recepção das obras recusadas/adiadas e aprovadas deste usuário.
+Aprovadas/alta retenção (${acceptedItems.length}): ${JSON.stringify(acceptedItems.slice(0, 15).map(x => ({ titulo: x.titulo, gesto: x.gesto, retencao: x.faixa_retencao, tempo_ms: x.tempo_exposicao_ms })))}
+Recusadas/adiadas/pulo rápido (${rejectedItems.length}): ${JSON.stringify(rejectedItems.slice(0, 20).map(x => ({ titulo: x.titulo, gesto: x.gesto, retencao: x.faixa_retencao, tempo_ms: x.tempo_exposicao_ms })))}
+
+Responda APENAS em JSON válido neste formato exato:
+{
+  "resumo": "2 frases diretas explicando o que o usuário prefere (ritmo, tom, impacto) e o que as recusas/adiamentos revelam sobre o que ele evita",
+  "padroes_negativos": ["palavra_ou_estilo_1", "palavra_ou_estilo_2", "palavra_ou_estilo_3"]
+}`;
+
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${keys.gemini}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            tools: [{ google_search: {} }]
+          })
+        });
+        const data = await res.json();
+        if (data.error) {
+          $("cardInsight").innerHTML = `❌ <strong>Erro Gemini:</strong> ${data.error.message}`;
+          return;
+        }
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        let summary = rawText.trim();
+        let negPatterns = [];
+
+        if (jsonMatch) {
+          try {
+            const parsed = JSON.parse(jsonMatch[0]);
+            if (parsed.resumo) summary = parsed.resumo;
+            if (Array.isArray(parsed.padroes_negativos)) negPatterns = parsed.padroes_negativos;
+          } catch {}
+        }
+
+        state.dna.resumo_contrastivo = summary;
+        if (negPatterns.length > 0) {
+          state.dna.padroes_negativos = negPatterns;
+        }
+
+        if (db) {
+          await setDoc(doc(db, "perfil_dna", "usuario_principal"), {
+            resumo_contrastivo: summary,
+            padroes_negativos: state.dna.padroes_negativos,
+            atualizado_em: new Date().toISOString()
+          }, { merge: true });
+        }
+
+        const remaining = state.queue.slice(state.currentIndex).filter(isItemAvailable);
+        remaining.forEach((item, idx) => scoreCandidate(item, idx));
+        remaining.sort((a, b) => b._matchPct - a._matchPct);
+        state.queue = [state.queue[state.currentIndex], ...remaining].filter(Boolean);
+        if (state.queue[state.currentIndex]) {
+          $("cardMatch").textContent = `Match ${state.queue[state.currentIndex]._matchPct || 75}%`;
+        }
+
+        $("cardInsight").innerHTML = `<strong>DNA Calibrado (${hist.length} obras):</strong> ${summary}`;
+      } catch (err) {
+        $("cardInsight").innerHTML = `❌ <strong>Falha na leitura:</strong> ${err.message}`;
+      }
+    });
+
+    $("btnConfig").addEventListener("click", () => $("configModal").classList.add("open"));
+
+    $("btnSaveConfig").addEventListener("click", async () => {
+      try {
+        const fbObj = parseFirebaseConfig($("inFirebase").value.trim());
+        const cfg = {
+          tmdb: $("inTmdb").value.trim(),
+          gemini: $("inGemini").value.trim(),
+          region: $("inRegion").value.trim() || "interior-minas-gerais",
+          firebase: fbObj
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+        state.dna.regiao = cfg.region;
+        $("configModal").classList.remove("open");
+        await initFirebase(cfg.firebase);
+        await fetchBatch(cfg);
+      } catch (err) {
+        alert("Verifique se o bloco firebaseConfig foi colado corretamente.");
+      }
+    });
+
+    (async () => {
+      loadLocalMemory();
+      const saved = getKeys();
+      if (!saved) {
+        $("configModal").classList.add("open");
+        return;
+      }
+      state.dna.regiao = saved.region || "interior-minas-gerais";
+      await initFirebase(saved.firebase);
+      await fetchBatch(saved);
+    })();
+  </script>
+</body>
+</html>
