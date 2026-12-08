@@ -191,7 +191,7 @@
     .title { font-size: 1.18rem; font-weight: 800; line-height: 1.2; margin-bottom: 3px; }
     .meta { font-size: 0.76rem; color: var(--muted); margin-bottom: 9px; }
 
-    /* Radar IA */
+    /* Radar IA / Motor Híbrido */
     .ai-box {
       background: var(--surface);
       border-left: 3px solid rgba(99, 102, 241, 0.8);
@@ -203,6 +203,20 @@
       margin-bottom: 10px;
     }
     .ai-box strong { color: #fff; }
+    .engine-tag {
+      display: inline-block;
+      font-size: 0.66rem;
+      padding: 1px 6px;
+      border-radius: 6px;
+      margin-left: 5px;
+      background: rgba(99, 102, 241, 0.18);
+      color: #c7d2fe;
+      vertical-align: middle;
+    }
+    .engine-tag.local {
+      background: rgba(16, 185, 129, 0.16);
+      color: #a7f3d0;
+    }
 
     /* Controles de Série (Apenas quando for Série) */
     .series-box {
@@ -340,7 +354,7 @@
     </div>
   </header>
 
-  <!-- Vibe do Momento (Contexto Contextual sem Pesos de Gênero) -->
+  <!-- Vibe do Momento (Contexto Dinâmico) -->
   <div class="vibe-bar" id="vibeBar">
     <button class="vibe-chip active" data-vibe="auto" data-label="Auto">⚡ Auto</button>
     <button class="vibe-chip" data-vibe="impacto" data-label="Impacto">🔥 Impacto</button>
@@ -453,8 +467,17 @@
 
     const STORAGE_KEY = "cineradar_keys_v1";
     const MEMORY_KEY = "cineradar_seen_v2";
+    const QUOTA_KEY = "cineradar_ai_cooldown_v1";
     const GEMINI_MODEL = "gemini-3.5-flash-lite";
     const SNOOZE_MS = 4 * 24 * 60 * 60 * 1000;
+    const GENRE_NAMES = {
+      28: "Ação", 12: "Aventura", 16: "Animação", 35: "Comédia", 80: "Crime",
+      99: "Documentário", 18: "Drama", 10751: "Família", 14: "Fantasia",
+      36: "História", 27: "Terror", 10402: "Música", 9648: "Mistério",
+      10749: "Romance", 878: "Ficção Científica", 53: "Suspense", 10752: "Guerra",
+      37: "Faroeste", 10759: "Ação & Aventura", 10765: "Sci-Fi & Fantasia"
+    };
+
     let db = null;
     let unlockTimer = null;
 
@@ -469,6 +492,7 @@
       currentTrailerKey: null,
       soundUnlocked: false,
       isBusy: false,
+      aiCooldownUntil: 0,
       blockedIds: new Set(),
       snoozedUntil: {},
       genreAffinities: {},
@@ -484,6 +508,29 @@
     };
 
     const $ = (id) => document.getElementById(id);
+
+    function loadAiCooldown() {
+      try {
+        const until = Number(localStorage.getItem(QUOTA_KEY)) || 0;
+        state.aiCooldownUntil = until > Date.now() ? until : 0;
+      } catch {
+        state.aiCooldownUntil = 0;
+      }
+    }
+
+    function triggerAiCooldown(minutes = 10) {
+      const until = Date.now() + minutes * 60 * 1000;
+      state.aiCooldownUntil = until;
+      try { localStorage.setItem(QUOTA_KEY, String(until)); } catch {}
+    }
+
+    function isAiAvailable() {
+      if (state.aiCooldownUntil && Date.now() >= state.aiCooldownUntil) {
+        state.aiCooldownUntil = 0;
+        try { localStorage.removeItem(QUOTA_KEY); } catch {}
+      }
+      return state.aiCooldownUntil === 0;
+    }
 
     function releaseControls() {
       if (unlockTimer) {
@@ -592,7 +639,6 @@
         const key = `${data.media_type || "movie"}_${data.tmdb_id}`;
         const ts = data.timestamp ? Date.parse(data.timestamp) : now;
         const ageDays = Math.max(0, (now - (ts || now)) / (24 * 60 * 60 * 1000));
-        // Decaimento temporal suave: interações recentes pesam mais sem apagar o histórico
         const timeDecay = Math.exp(-ageDays / 21);
 
         if (data.tmdb_id) {
@@ -678,7 +724,6 @@
       const posHits = dynamicPos.filter(k => texto.includes(k)).length;
       score += Math.min(15, posHits * 2.6);
 
-      // Ajuste contextual pela Vibe do Momento
       if (state.vibe === "impacto") {
         if (genres.some(g => [28, 12, 878, 10759, 10765].includes(g))) score += 10;
         if (texto.includes("ação") || texto.includes("missão") || texto.includes("futuro") || texto.includes("batalha")) score += 6;
@@ -686,7 +731,6 @@
         if (genres.some(g => [35, 16, 10751].includes(g))) score += 11;
         if (texto.includes("comédia") || texto.includes("humor") || texto.includes("aventura")) score += 6;
       } else if (state.vibe === "descoberta") {
-        // Serendipity controlada: favorece títulos com boa nota mas fora do padrão mais óbvio
         if (rating >= 7.0 && !genres.includes(28)) score += 8;
         item._isDiscovery = true;
       }
@@ -700,6 +744,20 @@
       const clamped = Math.max(15, Math.min(99, Math.round(score + varietyJitter * 0.45)));
       item._matchPct = clamped;
       return clamped;
+    }
+
+    function buildSmartLocalInsight(item) {
+      const genres = (item.genre_ids || []).map(id => GENRE_NAMES[id]).filter(Boolean).slice(0, 2);
+      const genreStr = genres.length > 0 ? genres.join(" • ") : "Mix Sortido";
+      const texto = `${item.title || item.name || ""} ${item.overview || ""}`.toLowerCase();
+      const ritmo = (texto.includes("ação") || texto.includes("missão") || texto.includes("futuro") || texto.includes("aventura"))
+        ? "Ritmo ágil"
+        : (texto.includes("comédia") || texto.includes("humor"))
+          ? "Tom leve e dinâmico"
+          : "Narrativa envolvente";
+      const sinopse = (item.overview || "").trim();
+      const shortOverview = sinopse.length > 155 ? `${sinopse.slice(0, 152)}...` : (sinopse || "Título selecionado pelo motor híbrido.");
+      return `${ritmo} (${genreStr}) — ${shortOverview}`;
     }
 
     async function fetchBatch(keys) {
@@ -746,7 +804,6 @@
         pool.forEach((item, idx) => scoreCandidate(item, idx));
         pool.sort((a, b) => (b._matchPct + (Math.random() * 8 - 4)) - (a._matchPct + (Math.random() * 8 - 4)));
 
-        // Injeta cerca de 20% de descoberta fora da curva para evitar bolha de streaming
         if (pool.length >= 6 && state.vibe !== "descoberta") {
           const discoveryCandidate = pool.find((x, i) => i > 3 && (x.vote_average || 0) >= 6.8);
           if (discoveryCandidate) {
@@ -809,10 +866,24 @@
       const year = (item.release_date || item.first_air_date || "").slice(0, 4);
       const tipo = item.media_type === "tv" ? "série" : "filme";
 
+      // 1. Verifica cache no Firestore antes de gastar cota
       if (db) {
-        const cacheRef = doc(db, "cache_foruns", `${item.media_type}_${item.id}`);
-        const cached = await getDoc(cacheRef);
-        if (cached.exists()) return cached.data();
+        try {
+          const cacheRef = doc(db, "cache_foruns", `${item.media_type}_${item.id}`);
+          const cached = await getDoc(cacheRef);
+          if (cached.exists()) {
+            return { ...cached.data(), source: "cache" };
+          }
+        } catch {}
+      }
+
+      // 2. Se a cota estiver em resfriamento, ativa leitura inteligente local sem erro
+      if (!isAiAvailable()) {
+        return {
+          insight: buildSmartLocalInsight(item),
+          alerta_grave: false,
+          source: "local"
+        };
       }
 
       const dnaHint = state.dna.resumo_contrastivo
@@ -837,16 +908,30 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
           })
         });
         const data = await res.json();
+
+        if (data.error) {
+          if (data.error.code === 429 || String(data.error.message || "").toLowerCase().includes("quota")) {
+            triggerAiCooldown(12);
+          }
+          return {
+            insight: buildSmartLocalInsight(item),
+            alerta_grave: false,
+            source: "local"
+          };
+        }
+
         const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
         const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-        const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : { insight: item.overview || "Sem resumo disponível.", alerta_grave: false };
+        const parsed = jsonMatch
+          ? JSON.parse(jsonMatch[0])
+          : { insight: buildSmartLocalInsight(item), alerta_grave: false };
 
-        if (db) {
+        if (db && jsonMatch) {
           await setDoc(doc(db, "cache_foruns", `${item.media_type}_${item.id}`), parsed);
         }
-        return parsed;
+        return { ...parsed, source: "ai" };
       } catch {
-        return { insight: item.overview || "Sinopse carregada via TMDB.", alerta_grave: false };
+        return { insight: buildSmartLocalInsight(item), alerta_grave: false, source: "local" };
       }
     }
 
@@ -887,19 +972,22 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         $("seriesControls").style.display = "none";
       }
 
-      $("cardInsight").innerHTML = "🔍 Analisando ritmo, nuances e fóruns...";
+      $("cardInsight").innerHTML = "🔍 Analisando ritmo, nuances e perfil...";
       $("cardProbe").style.display = "none";
 
       loadAutoTrailer(item, keys);
 
       if (keys?.gemini) {
         const aiData = await enrichWithGemini(item, keys);
-        $("cardInsight").innerHTML = `<strong>Radar IA:</strong> ${aiData.insight}`;
+        const tag = aiData.source === "local"
+          ? `<span class="engine-tag local">Motor Local</span>`
+          : `<span class="engine-tag">IA Web</span>`;
+        $("cardInsight").innerHTML = `<strong>Radar${tag}:</strong> ${aiData.insight}`;
         if (aiData.alerta_grave) {
           $("cardProbe").style.display = "inline-block";
         }
       } else {
-        $("cardInsight").textContent = item.overview || "Sem sinopse.";
+        $("cardInsight").innerHTML = `<strong>Radar<span class="engine-tag local">Motor Local</span>:</strong> ${buildSmartLocalInsight(item)}`;
       }
     }
 
@@ -979,7 +1067,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
           await addDoc(collection(db, "interacoes"), payload);
           const tagInfo = gesture === "esquerda" ? "adiana por 4d" : gesture;
           $("statusLine").textContent = `Salvo na nuvem: ${payload.titulo} (${tagInfo})`;
-        } catch (e) {
+        } catch {
           $("statusLine").textContent = "Erro ao gravar no Firestore (verifique modo teste)";
         }
       }
@@ -989,6 +1077,25 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         state.currentIndex++;
         await renderCurrentCard();
       }, 160);
+    }
+
+    function runLocalDnaCalibration(hist) {
+      const genreTotals = {};
+      hist.forEach(h => {
+        const w = Number(h.peso) || 0;
+        if (Array.isArray(h.generos)) {
+          h.generos.forEach(g => {
+            genreTotals[g] = (genreTotals[g] || 0) + w;
+          });
+        }
+      });
+      const sorted = Object.entries(genreTotals).sort((a, b) => b[1] - a[1]);
+      const topLiked = sorted.filter(([, v]) => v > 0).slice(0, 3).map(([g]) => GENRE_NAMES[g]).filter(Boolean);
+      const topAvoided = sorted.filter(([, v]) => v < 0).reverse().slice(0, 3).map(([g]) => GENRE_NAMES[g]).filter(Boolean);
+
+      const likedStr = topLiked.length ? topLiked.join(", ") : "ritmo dinâmico e ação";
+      const avoidedStr = topAvoided.length ? topAvoided.join(", ") : "narrativas lentas";
+      return `Afinidade confirmada para ${likedStr}, evitando ${avoidedStr} e títulos com pulo rápido.`;
     }
 
     $("btnAudioToggle").addEventListener("click", () => {
@@ -1037,11 +1144,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
 
     $("btnAnaliseIA").addEventListener("click", async () => {
       const keys = getKeys();
-      if (!keys?.gemini) {
-        alert("Conecte a chave do Gemini primeiro em ⚙️ Chaves.");
-        return;
-      }
-      $("cardInsight").innerHTML = "🧠 <strong>Motor Contrastivo + Busca Web:</strong> analisando recusas, adiamentos e retenção...";
+      $("cardInsight").innerHTML = "🧠 <strong>Calibrando Motor:</strong> cruzando aprovações, recusas e retenção...";
       try {
         let hist = [];
         if (db) {
@@ -1055,10 +1158,15 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
           return;
         }
 
-        const rejectedItems = hist.filter(h => h.gesto === "baixo" || h.gesto === "esquerda" || h.faixa_retencao === "pulo_rapido");
-        const acceptedItems = hist.filter(h => h.gesto === "cima" || h.gesto === "direita" || h.faixa_retencao === "retencao_alta");
+        let summary = "";
+        let negPatterns = [];
+        let usedMode = "local";
 
-        const prompt = `Use busca na web para investigar o ritmo, tom, estilo narrativo e recepção das obras recusadas/adiadas e aprovadas deste usuário.
+        if (keys?.gemini && isAiAvailable()) {
+          const rejectedItems = hist.filter(h => h.gesto === "baixo" || h.gesto === "esquerda" || h.faixa_retencao === "pulo_rapido");
+          const acceptedItems = hist.filter(h => h.gesto === "cima" || h.gesto === "direita" || h.faixa_retencao === "retencao_alta");
+
+          const prompt = `Use busca na web para investigar o ritmo, tom, estilo narrativo e recepção das obras recusadas/adiadas e aprovadas deste usuário.
 Aprovadas/alta retenção (${acceptedItems.length}): ${JSON.stringify(acceptedItems.slice(0, 15).map(x => ({ titulo: x.titulo, gesto: x.gesto, retencao: x.faixa_retencao, tempo_ms: x.tempo_exposicao_ms })))}
 Recusadas/adiadas/pulo rápido (${rejectedItems.length}): ${JSON.stringify(rejectedItems.slice(0, 20).map(x => ({ titulo: x.titulo, gesto: x.gesto, retencao: x.faixa_retencao, tempo_ms: x.tempo_exposicao_ms })))}
 
@@ -1068,30 +1176,36 @@ Responda APENAS em JSON válido neste formato exato:
   "padroes_negativos": ["palavra_ou_estilo_1", "palavra_ou_estilo_2", "palavra_ou_estilo_3"]
 }`;
 
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${keys.gemini}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            tools: [{ google_search: {} }]
-          })
-        });
-        const data = await res.json();
-        if (data.error) {
-          $("cardInsight").innerHTML = `❌ <strong>Erro Gemini:</strong> ${data.error.message}`;
-          return;
-        }
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-        let summary = rawText.trim();
-        let negPatterns = [];
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${keys.gemini}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              tools: [{ google_search: {} }]
+            })
+          });
+          const data = await res.json();
 
-        if (jsonMatch) {
-          try {
-            const parsed = JSON.parse(jsonMatch[0]);
-            if (parsed.resumo) summary = parsed.resumo;
-            if (Array.isArray(parsed.padroes_negativos)) negPatterns = parsed.padroes_negativos;
-          } catch {}
+          if (data.error) {
+            if (data.error.code === 429 || String(data.error.message || "").toLowerCase().includes("quota")) {
+              triggerAiCooldown(12);
+            }
+            summary = runLocalDnaCalibration(hist);
+          } else {
+            usedMode = "ai";
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+            const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+            summary = rawText.trim();
+            if (jsonMatch) {
+              try {
+                const parsed = JSON.parse(jsonMatch[0]);
+                if (parsed.resumo) summary = parsed.resumo;
+                if (Array.isArray(parsed.padroes_negativos)) negPatterns = parsed.padroes_negativos;
+              } catch {}
+            }
+          }
+        } else {
+          summary = runLocalDnaCalibration(hist);
         }
 
         state.dna.resumo_contrastivo = summary;
@@ -1115,9 +1229,12 @@ Responda APENAS em JSON válido neste formato exato:
           $("cardMatch").textContent = `Match ${state.queue[state.currentIndex]._matchPct || 75}%`;
         }
 
-        $("cardInsight").innerHTML = `<strong>DNA Calibrado (${hist.length} obras):</strong> ${summary}`;
-      } catch (err) {
-        $("cardInsight").innerHTML = `❌ <strong>Falha na leitura:</strong> ${err.message}`;
+        const tag = usedMode === "local"
+          ? `<span class="engine-tag local">Calibração Local</span>`
+          : `<span class="engine-tag">IA Web</span>`;
+        $("cardInsight").innerHTML = `<strong>DNA Atualizado (${hist.length} obras)${tag}:</strong> ${summary}`;
+      } catch {
+        $("cardInsight").innerHTML = `<strong>DNA Atualizado:</strong> Fila reordenada com o histórico local.`;
       }
     });
 
@@ -1137,13 +1254,14 @@ Responda APENAS em JSON válido neste formato exato:
         $("configModal").classList.remove("open");
         await initFirebase(cfg.firebase);
         await fetchBatch(cfg);
-      } catch (err) {
+      } catch {
         alert("Verifique se o bloco firebaseConfig foi colado corretamente.");
       }
     });
 
     (async () => {
       loadLocalMemory();
+      loadAiCooldown();
       const saved = getKeys();
       if (!saved) {
         $("configModal").classList.add("open");
