@@ -3,14 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CineRadar — Catálogo por Gêneros</title>
+  <title>CineRadar — Descoberta por Gêneros</title>
   <style>
     :root {
-      --bg: #0d0f14;
-      --card: #171b24;
-      --surface: #202634;
+      --bg: #0b0d12;
+      --card: #151922;
+      --surface: rgba(255, 255, 255, 0.04);
+      --surface-solid: #1c2230;
+      --border-subtle: rgba(255, 255, 255, 0.08);
       --text: #f3f5f8;
-      --muted: #98a2b3;
+      --muted: #94a0b2;
       --accent: #6366f1;
       --green: #10b981;
       --blue: #38bdf8;
@@ -28,70 +30,78 @@
       padding: 10px 12px 14px;
       overflow-x: hidden;
     }
+
     header {
       width: 100%;
-      max-width: 460px;
+      max-width: 450px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
-    .brand { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.5px; }
+    .brand { font-weight: 800; font-size: 1.12rem; letter-spacing: -0.4px; }
     .brand span { color: var(--accent); }
     .icon-btn {
       background: var(--surface);
-      border: 1px solid #2d3548;
+      border: 1px solid var(--border-subtle);
       color: var(--text);
       padding: 6px 10px;
       border-radius: 10px;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       cursor: pointer;
+      backdrop-filter: blur(8px);
     }
 
-    /* Barra de Todos os Gêneros */
+    /* Barra Superior de Gêneros Moderna e Discreta ("Meio Invisível") */
     .genre-bar {
       width: 100%;
-      max-width: 460px;
+      max-width: 450px;
       display: flex;
       gap: 6px;
       overflow-x: auto;
-      padding-bottom: 6px;
-      margin-bottom: 8px;
+      padding: 2px 0 8px;
+      margin-bottom: 6px;
       scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 94%, transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 94%, transparent 100%);
     }
     .genre-bar::-webkit-scrollbar { display: none; }
     .genre-chip {
-      background: var(--surface);
-      border: 1px solid #2d3548;
-      color: var(--muted);
-      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.055);
+      color: rgba(148, 160, 178, 0.78);
+      padding: 5px 11px;
       border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       white-space: nowrap;
       cursor: pointer;
-      transition: 0.2s;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+    .genre-chip:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
     }
     .genre-chip.active {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
+      background: rgba(99, 102, 241, 0.2);
+      color: #e0e7ff;
+      border-color: rgba(99, 102, 241, 0.55);
       font-weight: 600;
     }
 
-    /* Cartão Principal Expandido */
+    /* Cartão Principal Limpo */
     .card-wrap {
       width: 100%;
-      max-width: 460px;
+      max-width: 450px;
       flex: 1;
       display: flex;
       flex-direction: column;
     }
     .card {
       background: var(--card);
-      border: 1px solid #262d3d;
+      border: 1px solid var(--border-subtle);
       border-radius: 22px;
       overflow: hidden;
-      box-shadow: 0 18px 40px rgba(0,0,0,0.45);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
       display: flex;
       flex-direction: column;
       transition: transform 0.22s ease, opacity 0.22s ease;
@@ -103,26 +113,26 @@
 
     .swipe-stamp {
       position: absolute;
-      top: 56px;
+      top: 54px;
       left: 50%;
       transform: translateX(-50%);
       padding: 6px 14px;
       border-radius: 10px;
       font-weight: 900;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       letter-spacing: 1px;
       z-index: 15;
       opacity: 0;
       pointer-events: none;
-      background: rgba(13, 15, 20, 0.9);
+      background: rgba(11, 13, 18, 0.9);
       border: 2px solid #fff;
     }
 
-    /* Área de Mídia Vertical Expandida (Pôster + Trailer Automático) */
+    /* Área de Mídia (Pôster + Trailer Automático) */
     .media-box {
       position: relative;
-      height: 360px;
-      background: #0b0d12;
+      height: 332px;
+      background: #090b10;
       overflow: hidden;
     }
     .media-box img {
@@ -147,7 +157,7 @@
     .media-gradient {
       position: absolute;
       inset: 0;
-      background: linear-gradient(to top, var(--card) 4%, rgba(13,15,20,0.12) 55%, rgba(13,15,20,0.45) 100%);
+      background: linear-gradient(to top, var(--card) 2%, rgba(11,13,18,0.08) 50%, rgba(11,13,18,0.42) 100%);
       pointer-events: none;
       z-index: 4;
     }
@@ -160,65 +170,64 @@
       justify-content: space-between;
       align-items: center;
       gap: 6px;
-      flex-wrap: wrap;
       z-index: 6;
       pointer-events: none;
     }
     .badge-group { display: flex; gap: 6px; align-items: center; }
     .badge {
-      background: rgba(13, 15, 20, 0.85);
-      backdrop-filter: blur(6px);
+      background: rgba(11, 13, 18, 0.78);
+      backdrop-filter: blur(8px);
       padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .badge.match { border-color: rgba(129, 140, 248, 0.55); color: #c7d2fe; }
+    .badge.probe { border-color: rgba(245, 158, 11, 0.6); color: #fcd34d; }
+
+    /* Controle Único de Som da Sessão */
+    .audio-toggle {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      z-index: 8;
+      background: rgba(11, 13, 18, 0.82);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text);
+      padding: 5px 10px;
       border-radius: 999px;
       font-size: 0.73rem;
       font-weight: 600;
-      border: 1px solid rgba(255,255,255,0.12);
+      cursor: pointer;
     }
-    .badge.match { border-color: #818cf8; color: #c7d2fe; }
-    .badge.probe { border-color: var(--amber); color: var(--amber); }
-
-    /* Barra discreta de status do trailer / tempo de retenção */
-    .media-footer-bar {
-      position: absolute;
-      bottom: 8px;
-      left: 12px;
-      right: 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.72rem;
-      color: #e2e8f0;
-      z-index: 6;
-      pointer-events: none;
-    }
-    .media-pill {
-      background: rgba(13, 15, 20, 0.82);
-      border: 1px solid rgba(255,255,255,0.12);
-      padding: 3px 9px;
-      border-radius: 999px;
+    .audio-toggle.active {
+      border-color: rgba(16, 185, 129, 0.6);
+      color: #a7f3d0;
     }
 
-    .card-body { padding: 12px 15px 15px; }
+    .card-body { padding: 13px 15px 15px; }
     .title { font-size: 1.18rem; font-weight: 800; line-height: 1.2; margin-bottom: 3px; }
-    .meta { font-size: 0.78rem; color: var(--muted); margin-bottom: 8px; }
+    .meta { font-size: 0.77rem; color: var(--muted); margin-bottom: 9px; }
 
-    /* Insight Psicológico / Fóruns */
+    /* Radar IA Limpo */
     .ai-box {
       background: var(--surface);
-      border-left: 3px solid var(--accent);
+      border-left: 3px solid rgba(99, 102, 241, 0.8);
       padding: 9px 11px;
       border-radius: 10px;
       font-size: 0.81rem;
-      line-height: 1.38;
+      line-height: 1.4;
       color: #dce1eb;
       margin-bottom: 10px;
     }
     .ai-box strong { color: #fff; }
 
-    /* Barra de Volume / Temporada e Modo (Séries) */
+    /* Controles de Série (Apenas quando for Série) */
     .series-box {
-      background: #121620;
-      border: 1px solid #272f42;
+      background: rgba(12, 15, 22, 0.75);
+      border: 1px solid var(--border-subtle);
       border-radius: 12px;
       padding: 9px 11px;
       margin-bottom: 10px;
@@ -227,7 +236,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       margin-bottom: 5px;
     }
     input[type="range"] {
@@ -242,47 +251,46 @@
       gap: 4px;
     }
     .mode-btn {
-      background: var(--surface);
-      border: 1px solid #2d3548;
+      background: var(--surface-solid);
+      border: 1px solid var(--border-subtle);
       color: var(--muted);
       padding: 5px 4px;
       border-radius: 8px;
-      font-size: 0.71rem;
+      font-size: 0.7rem;
       cursor: pointer;
     }
     .mode-btn.active {
-      background: rgba(99, 102, 241, 0.22);
+      background: rgba(99, 102, 241, 0.24);
       border-color: var(--accent);
       color: #fff;
       font-weight: 600;
     }
 
-    /* Botões de Gesto Estilo Tinder */
+    /* 4 Gestos */
     .actions {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 7px;
-      margin-top: 8px;
+      margin-top: 6px;
     }
     .act-btn {
       border: none;
       border-radius: 14px;
       padding: 11px 5px;
       font-weight: 700;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 2px;
-      color: #fff;
       transition: transform 0.12s;
     }
     .act-btn:active { transform: scale(0.95); }
-    .btn-down { background: rgba(239, 68, 68, 0.18); border: 1px solid var(--red); color: #fca5a5; }
-    .btn-left { background: rgba(245, 158, 11, 0.18); border: 1px solid var(--amber); color: #fcd34d; }
-    .btn-up   { background: rgba(56, 189, 248, 0.18); border: 1px solid var(--blue); color: #bae6fd; }
-    .btn-right{ background: rgba(16, 185, 129, 0.22); border: 1px solid var(--green); color: #a7f3d0; }
+    .btn-down { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.65); color: #fca5a5; }
+    .btn-left { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.65); color: #fcd34d; }
+    .btn-up   { background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.65); color: #bae6fd; }
+    .btn-right{ background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.65); color: #a7f3d0; }
 
     /* Modal de Configuração (Chaves Locais) */
     .modal {
@@ -347,7 +355,7 @@
     </div>
   </header>
 
-  <!-- Barra de Todos os Gêneros -->
+  <!-- Barra Superior de Gêneros Moderna e Discreta -->
   <div class="genre-bar" id="genreBar">
     <button class="genre-chip active" data-genre="all" data-label="Todos">✨ Todos</button>
     <button class="genre-chip" data-genre="18" data-label="Drama">🎭 Drama</button>
@@ -370,7 +378,7 @@
     <button class="genre-chip" data-genre="10402" data-label="Música">🎵 Música</button>
   </div>
 
-  <!-- Cartão Vertical Expandido -->
+  <!-- Cartão Principal -->
   <div class="card-wrap">
     <div class="card" id="swipeCard">
       <div class="swipe-stamp" id="swipeStamp">QUERO VER</div>
@@ -388,10 +396,7 @@
             <span class="badge" id="cardScore">★ 0.0</span>
           </div>
         </div>
-        <div class="media-footer-bar">
-          <span class="media-pill" id="trailerStatus">🎬 Buscando trailer...</span>
-          <span class="media-pill" id="retentionClock">⏱️ 0.0s</span>
-        </div>
+        <button class="audio-toggle" id="btnAudioToggle" style="display:none;">🔇 Som</button>
       </div>
 
       <div class="card-body">
@@ -490,8 +495,8 @@
       season: 1,
       consumeMode: "maratona",
       cardShownAt: Date.now(),
-      currentHasTrailer: false,
-      retentionTimer: null,
+      currentTrailerKey: null,
+      soundUnlocked: false,
       blockedIds: new Set(),
       snoozedUntil: {},
       genreAffinities: {},
@@ -703,22 +708,25 @@
       renderCurrentCard();
     }
 
-    // Busca trailer no TMDB e inicia automaticamente no cartão ativo
+    function applyTrailerEmbed(videoKey, withSound) {
+      const iframe = $("cardTrailer");
+      const muteFlag = withSound ? 0 : 1;
+      iframe.src = `https://www.youtube.com/embed/${videoKey}?autoplay=1&mute=${muteFlag}&playsinline=1&controls=0&rel=0&modestbranding=1`;
+    }
+
     async function loadAutoTrailer(item, keys) {
       const iframe = $("cardTrailer");
       const mediaBox = $("mediaBox");
+      const audioBtn = $("btnAudioToggle");
       iframe.src = "";
       mediaBox.classList.remove("playing");
-      state.currentHasTrailer = false;
+      audioBtn.style.display = "none";
+      state.currentTrailerKey = null;
 
-      if (!keys?.tmdb) {
-        $("trailerStatus").textContent = "🖼️ Modo pôster";
-        return;
-      }
+      if (!keys?.tmdb) return;
 
       try {
         const endpoint = item.media_type === "tv" ? "tv" : "movie";
-        // Tenta em pt-BR e, se não houver, cai para en-US para aumentar cobertura de trailers
         let res = await fetch(`https://api.themoviedb.org/3/${endpoint}/${item.id}/videos?api_key=${keys.tmdb}&language=pt-BR`).then(r => r.json());
         let vids = (res.results || []).filter(v => v.site === "YouTube");
 
@@ -729,27 +737,14 @@
 
         const trailer = vids.find(v => v.type === "Trailer") || vids.find(v => v.type === "Teaser") || vids[0];
         if (trailer?.key) {
-          iframe.src = `https://www.youtube.com/embed/${trailer.key}?autoplay=1&mute=1&playsinline=1&controls=1&rel=0&modestbranding=1`;
+          state.currentTrailerKey = trailer.key;
+          applyTrailerEmbed(trailer.key, state.soundUnlocked);
           mediaBox.classList.add("playing");
-          state.currentHasTrailer = true;
-          $("trailerStatus").textContent = "▶️ Trailer automático (som mudo)";
-        } else {
-          $("trailerStatus").textContent = "🖼️ Sem trailer no TMDB";
+          audioBtn.style.display = "inline-block";
+          audioBtn.textContent = state.soundUnlocked ? "🔊 Som ativo" : "🔇 Som";
+          audioBtn.classList.toggle("active", state.soundUnlocked);
         }
-      } catch {
-        $("trailerStatus").textContent = "🖼️ Pôster ativo";
-      }
-    }
-
-    function startRetentionClock() {
-      if (state.retentionTimer) clearInterval(state.retentionTimer);
-      state.cardShownAt = Date.now();
-      $("retentionClock").textContent = "⏱️ 0.0s";
-
-      state.retentionTimer = setInterval(() => {
-        const elapsedSec = ((Date.now() - state.cardShownAt) / 1000).toFixed(1);
-        $("retentionClock").textContent = `⏱️ ${elapsedSec}s`;
-      }, 250);
+      } catch {}
     }
 
     async function enrichWithGemini(item, keys) {
@@ -806,7 +801,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         return;
       }
 
-      startRetentionClock();
+      state.cardShownAt = Date.now();
 
       const isTv = item.media_type === "tv";
       const title = item.title || item.name;
@@ -819,7 +814,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       $("cardScore").textContent = `★ ${(item.vote_average || 0).toFixed(1)}`;
       $("cardPoster").src = item.poster_path
         ? `https://image.tmdb.org/t/p/w780${item.poster_path}`
-        : "https://via.placeholder.com/500x750/171b24/98a2b3?text=Sem+Poster";
+        : "https://via.placeholder.com/500x750/151922/94a0b2?text=Sem+Poster";
 
       if (isTv) {
         $("seriesControls").style.display = "block";
@@ -832,7 +827,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         $("seriesControls").style.display = "none";
       }
 
-      $("cardInsight").innerHTML = "🔍 Cruzando nuances, ritmo e consenso em fóruns...";
+      $("cardInsight").innerHTML = "🔍 Analisando ritmo, nuances e fóruns...";
       $("cardProbe").style.display = "none";
       $("swipeStamp").style.opacity = "0";
 
@@ -859,9 +854,9 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       const item = state.queue[state.currentIndex];
       if (!item) return;
 
-      // Encerra o player atual ao sair do cartão para não continuar tocando em segundo plano
       $("cardTrailer").src = "";
       $("mediaBox").classList.remove("playing");
+      $("btnAudioToggle").style.display = "none";
 
       const elapsedMs = Math.max(0, Date.now() - state.cardShownAt);
       const retentionBand = classifyRetention(elapsedMs);
@@ -901,7 +896,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         peso: weights[gesture],
         tempo_exposicao_ms: elapsedMs,
         faixa_retencao: retentionBand,
-        teve_trailer_auto: state.currentHasTrailer,
+        teve_trailer_auto: Boolean(state.currentTrailerKey),
         snooze_ate: gesture === "esquerda" ? new Date(Date.now() + SNOOZE_MS).toISOString() : null,
         regiao: state.dna.regiao,
         sonda_quarentena_ativa: isProbe,
@@ -924,9 +919,8 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       if (db) {
         try {
           await addDoc(collection(db, "interacoes"), payload);
-          const secStr = (elapsedMs / 1000).toFixed(1);
           const tagInfo = gesture === "esquerda" ? "adiana por 4d" : gesture;
-          $("statusLine").textContent = `Salvo na nuvem: ${payload.titulo} (${tagInfo} • ${secStr}s)`;
+          $("statusLine").textContent = `Salvo na nuvem: ${payload.titulo} (${tagInfo})`;
         } catch (e) {
           $("statusLine").textContent = "Erro ao gravar no Firestore (verifique modo teste)";
         }
@@ -939,6 +933,16 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         renderCurrentCard();
       }, 220);
     }
+
+    // Controle único de som para a sessão
+    $("btnAudioToggle").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!state.currentTrailerKey) return;
+      state.soundUnlocked = !state.soundUnlocked;
+      applyTrailerEmbed(state.currentTrailerKey, state.soundUnlocked);
+      $("btnAudioToggle").textContent = state.soundUnlocked ? "🔊 Som ativo" : "🔇 Som";
+      $("btnAudioToggle").classList.toggle("active", state.soundUnlocked);
+    });
 
     // Gesto de arrastar com o dedo (Touch Swipe)
     const cardEl = $("swipeCard");
@@ -973,7 +977,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
     }
 
     cardEl.addEventListener("touchstart", (e) => {
-      if (e.target.closest("input, button, .series-box, iframe")) return;
+      if (e.target.closest("input, button, .series-box")) return;
       const t = e.touches[0];
       startX = t.clientX;
       startY = t.clientY;
@@ -1040,7 +1044,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         alert("Conecte a chave do Gemini primeiro em ⚙️ Chaves.");
         return;
       }
-      $("cardInsight").innerHTML = "🧠 <strong>Sub-Motor Contrastivo:</strong> cruzando gestos, retenção de trailer e reordenando a fila...";
+      $("cardInsight").innerHTML = "🧠 <strong>Sub-Motor Contrastivo:</strong> cruzando gestos, retenção e reordenando a fila...";
       try {
         let hist = [];
         if (db) {
