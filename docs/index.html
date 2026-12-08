@@ -429,10 +429,12 @@
       blockedIds: new Set(),
       snoozedUntil: {},
       genreAffinities: {},
+      genreRejectionCount: {},
       mediaAffinities: { movie: 0, tv: 0 },
       dna: {
         regiao: "interior-minas-gerais",
         resumo_contrastivo: "",
+        padroes_negativos: [],
         fatores_isolados: [],
         quarentena_artistas: {}
       }
@@ -523,6 +525,7 @@
         await setDoc(ref, {
           regiao: state.dna.regiao,
           resumo_contrastivo: "",
+          padroes_negativos: [],
           pesos: { ancora_humana: 0.30, assinatura_sensorial: 0.25, estado_contextual: 0.25, validacao_foruns: 0.20 },
           fatores_isolados: [],
           quarentena_artistas: {},
@@ -538,6 +541,7 @@
       const snap = await getDocs(q);
       const mediaScores = { movie: 0, tv: 0 };
       const genreScores = {};
+      const genreRejections = {};
       const now = Date.now();
 
       snap.docs.forEach(d => {
@@ -567,437 +571,51 @@
         if (Array.isArray(data.generos)) {
           data.generos.forEach(gId => {
             genreScores[gId] = (genreScores[gId] || 0) + delta;
+            if (data.gesto === "baixo" || (data.gesto === "esquerda" && data.faixa_retencao === "pulo_rapido")) {
+              genreRejections[gId] = (genreRejections[gId] || 0) + 1;
+            }
           });
         }
       });
 
       state.mediaAffinities = mediaScores;
       state.genreAffinities = genreScores;
+      state.genreRejectionCount = genreRejections;
       saveLocalMemory();
+    }
+
+    function getNegativeKeywordsFromDNA() {
+      const defaults = [
+        "melanc", "luto", "solit", "contemplat", "lento", "poético", "existencial",
+        "psicológico", "obsess", "paranoia", "novela", "família em crise", "talk show", "auditório"
+      ];
+      const fromList = Array.isArray(state.dna.padroes_negativos)
+        ? state.dna.padroes_negativos.map(s => String(s).toLowerCase().trim()).filter(Boolean)
+        : [];
+      const resumo = (state.dna.resumo_contrastivo || "").toLowerCase();
+      const extra = [];
+      if (resumo.includes("investig")) extra.push("investig");
+      if (resumo.includes("lenta") || resumo.includes("lentos")) extra.push("lento", "arrastad");
+      if (resumo.includes("premissa longa")) extra.push("longa", "demorado");
+      if (resumo.includes("drama")) extra.push("drama");
+      return Array.from(new Set([...defaults, ...fromList, ...extra]));
     }
 
     function scoreCandidate(item, indexOffset = 0) {
       let score = 56;
       const rating = Number(item.vote_average) || 0;
-      score += Math.min(18, Math.max(-10, (rating - 6.2) * 6));
+      score += Math.min(16, Math.max(-10, (rating - 6.3) * 5.5));
 
       const mType = item.media_type === "tv" ? "tv" : "movie";
       const mediaDelta = state.mediaAffinities[mType] || 0;
-      score += Math.max(-15, Math.min(15, mediaDelta * 0.65));
+      score += Math.max(-16, Math.min(16, mediaDelta * 0.65));
 
       const genres = item.genre_ids || [];
       let genreDelta = 0;
+      let rejectionPenalty = 0;
       genres.forEach(gId => {
         genreDelta += state.genreAffinities[gId] || 0;
-      });
-      score += Math.max(-14, Math.min(17, genreDelta * 0.55));
-
-      const resumo = (state.dna.resumo_contrastivo || "").toLowerCase();
-      const texto = `${item.title || item.name || ""} ${item.overview || ""}`.toLowerCase();
-
-      const subtlePos = [
-        "detetive", "investig", "mistério", "crime", "ação", "persegui", "agente",
-        "sobrenatural", "fantasma", "herói", "humor", "ironia", "dupla", "aventura"
-      ];
-      const posHits = subtlePos.filter(k => texto.includes(k)).length;
-      score += Math.min(14, posHits * 2.5);
-
-      const slowOrHeavy = [
-        "melanc", "luto", "solit", "contemplat", "lento", "poético", "existencial",
-        "psicológico", "obsess", "paranoia", "novela", "família em crise"
-      ];
-      const heavyHits = slowOrHeavy.filter(k => texto.includes(k)).length;
-
-      if (resumo.includes("contemplativo") || resumo.includes("melanc") || resumo.includes("lentos") || resumo.includes("psicológicos")) {
-        score -= Math.min(20, heavyHits * 5.5);
-      } else {
-        score -= Math.min(10, heavyHits * 3);
-      }
-
-      // Variedade intencional para manter a fila sortida sem bolha rígida
-      const varietyJitter = ((indexOffset * 7) % 13) - 6 + (Math.random() * 10 - 5);
-      const clamped = Math.max(18, Math.min(99, Math.round(score + varietyJitter * 0.45)));
-      item._matchPct = clamped;
-      return clamped;
-    }
-
-    async function fetchBatch(keys) {
-      const pageA = Math.floor(Math.random() * 18) + 1;
-      const pageB = ((pageA + 5) % 18) + 1;
-
-      try {
-        const [moviesA, moviesB, tvA, tvB] = await Promise.all([
-          fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc&page=${pageA}`).then(r => r.json()),
-          fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=vote_count.desc&page=${pageB}`).then(r => r.json()),
-          fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc&page=${pageA}`).then(r => r.json()),
-          fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=vote_count.desc&page=${pageB}`).then(r => r.json())
-        ]);
-
-        const rawList = [
-          ...(moviesA.results || []).slice(0, 7).map(m => ({ ...m, media_type: "movie" })),
-          ...(tvA.results || []).slice(0, 7).map(t => ({ ...t, media_type: "tv" })),
-          ...(moviesB.results || []).slice(0, 7).map(m => ({ ...m, media_type: "movie" })),
-          ...(tvB.results || []).slice(0, 7).map(t => ({ ...t, media_type: "tv" }))
-        ];
-
-        const seenInBatch = new Set();
-        let pool = rawList.filter(item => {
-          const k = `${item.media_type}_${item.id}`;
-          if (seenInBatch.has(k)) return false;
-          seenInBatch.add(k);
-          return isItemAvailable(item);
-        });
-
-        if (pool.length === 0) {
-          pool = rawList.filter((item, idx, arr) => arr.findIndex(x => x.media_type === item.media_type && x.id === item.id) === idx);
+        const rejCount = state.genreRejectionCount[gId] || 0;
+        if (rejCount >= 2) {
+          rejectionPenalty += Math.min(12, rejCount * 2.2);
         }
-
-        pool.forEach((item, idx) => scoreCandidate(item, idx));
-        pool.sort((a, b) => (b._matchPct + (Math.random() * 8 - 4)) - (a._matchPct + (Math.random() * 8 - 4)));
-
-        state.queue = pool;
-        state.currentIndex = 0;
-        await renderCurrentCard();
-      } catch {
-        releaseControls();
-        $("cardInsight").textContent = "Não foi possível carregar novas recomendações agora.";
-      }
-    }
-
-    function applyTrailerEmbed(videoKey, withSound) {
-      const iframe = $("cardTrailer");
-      const muteFlag = withSound ? 0 : 1;
-      iframe.src = `https://www.youtube.com/embed/${videoKey}?autoplay=1&mute=${muteFlag}&playsinline=1&controls=0&rel=0&modestbranding=1`;
-    }
-
-    async function loadAutoTrailer(item, keys) {
-      const iframe = $("cardTrailer");
-      const mediaBox = $("mediaBox");
-      const audioBtn = $("btnAudioToggle");
-      iframe.src = "";
-      mediaBox.classList.remove("playing");
-      audioBtn.style.display = "none";
-      state.currentTrailerKey = null;
-
-      if (!keys?.tmdb) return;
-
-      try {
-        const endpoint = item.media_type === "tv" ? "tv" : "movie";
-        let res = await fetch(`https://api.themoviedb.org/3/${endpoint}/${item.id}/videos?api_key=${keys.tmdb}&language=pt-BR`).then(r => r.json());
-        let vids = (res.results || []).filter(v => v.site === "YouTube");
-
-        if (vids.length === 0) {
-          res = await fetch(`https://api.themoviedb.org/3/${endpoint}/${item.id}/videos?api_key=${keys.tmdb}&language=en-US`).then(r => r.json());
-          vids = (res.results || []).filter(v => v.site === "YouTube");
-        }
-
-        const trailer = vids.find(v => v.type === "Trailer") || vids.find(v => v.type === "Teaser") || vids[0];
-        if (trailer?.key) {
-          state.currentTrailerKey = trailer.key;
-          applyTrailerEmbed(trailer.key, state.soundUnlocked);
-          mediaBox.classList.add("playing");
-          audioBtn.style.display = "inline-block";
-          audioBtn.textContent = state.soundUnlocked ? "🔊 Som ativo" : "🔇 Som";
-          audioBtn.classList.toggle("active", state.soundUnlocked);
-        }
-      } catch {}
-    }
-
-    async function enrichWithGemini(item, keys) {
-      const title = item.title || item.name;
-      const year = (item.release_date || item.first_air_date || "").slice(0, 4);
-      const tipo = item.media_type === "tv" ? "série" : "filme";
-
-      if (db) {
-        const cacheRef = doc(db, "cache_foruns", `${item.media_type}_${item.id}`);
-        const cached = await getDoc(cacheRef);
-        if (cached.exists()) return cached.data();
-      }
-
-      const dnaHint = state.dna.resumo_contrastivo
-        ? `Perfil do usuário: ${state.dna.resumo_contrastivo}`
-        : `Usuário eclético em ${state.dna.regiao} que aprecia mistério, investigação, ação dinâmica, humor sagaz e sobrenatural.`;
-
-      const prompt = `Analise rapidamente a obra "${title}" (${year}, ${tipo}) dentro de um feed sortido. ${dnaHint}
-Responda APENAS em JSON válido neste formato exato:
-{
-  "insight": "1 frase curta sobre ritmo, tom/nuance (ex: ágil, investigativo, denso, contemplativo) e consenso real de fóruns",
-  "alerta_grave": false
-}
-Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de grande repercussão nacional/internacional envolvendo protagonista/diretor principal (ignore fofocas comuns).`;
-
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${keys.gemini}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            tools: [{ google_search: {} }]
-          })
-        });
-        const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-        const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : { insight: item.overview || "Sem resumo disponível.", alerta_grave: false };
-
-        if (db) {
-          await setDoc(doc(db, "cache_foruns", `${item.media_type}_${item.id}`), parsed);
-        }
-        return parsed;
-      } catch {
-        return { insight: item.overview || "Sinopse carregada via TMDB.", alerta_grave: false };
-      }
-    }
-
-    async function renderCurrentCard() {
-      const keys = getKeys();
-      const item = state.queue[state.currentIndex];
-      if (!item) {
-        if (keys) await fetchBatch(keys);
-        else releaseControls();
-        return;
-      }
-
-      state.cardShownAt = Date.now();
-      releaseControls();
-
-      const isTv = item.media_type === "tv";
-      const title = item.title || item.name;
-      const year = (item.release_date || item.first_air_date || "").slice(0, 4);
-
-      $("cardTitle").textContent = title;
-      $("cardMeta").textContent = `${year} • Mix Sortido • ${state.dna.regiao}`;
-      $("cardType").textContent = isTv ? "Série" : "Filme";
-      $("cardMatch").textContent = `Match ${item._matchPct || 75}%`;
-      $("cardScore").textContent = `★ ${(item.vote_average || 0).toFixed(1)}`;
-      $("cardPoster").src = item.poster_path
-        ? `https://image.tmdb.org/t/p/w780${item.poster_path}`
-        : "https://via.placeholder.com/500x750/151922/94a0b2?text=Sem+Poster";
-
-      if (isTv) {
-        $("seriesControls").style.display = "block";
-        state.season = 1;
-        $("seasonSlider").max = 12;
-        $("seasonSlider").value = 1;
-        $("seasonLabel").textContent = "T1";
-        $("totalSeasonsLabel").textContent = "ajuste onde parou";
-      } else {
-        $("seriesControls").style.display = "none";
-      }
-
-      $("cardInsight").innerHTML = "🔍 Analisando ritmo, nuances e fóruns...";
-      $("cardProbe").style.display = "none";
-
-      loadAutoTrailer(item, keys);
-
-      if (keys?.gemini) {
-        const aiData = await enrichWithGemini(item, keys);
-        $("cardInsight").innerHTML = `<strong>Radar IA:</strong> ${aiData.insight}`;
-        if (aiData.alerta_grave) {
-          $("cardProbe").style.display = "inline-block";
-        }
-      } else {
-        $("cardInsight").textContent = item.overview || "Sem sinopse.";
-      }
-    }
-
-    function classifyRetention(elapsedMs) {
-      if (elapsedMs < 4000) return "pulo_rapido";
-      if (elapsedMs < 12000) return "analise_curta";
-      return "retencao_alta";
-    }
-
-    async function handleSwipe(gesture) {
-      if (state.isBusy) return;
-      const item = state.queue[state.currentIndex];
-      if (!item) return;
-
-      holdControlsBriefly();
-
-      $("cardTrailer").src = "";
-      $("mediaBox").classList.remove("playing");
-      $("btnAudioToggle").style.display = "none";
-
-      const elapsedMs = Math.max(0, Date.now() - state.cardShownAt);
-      const retentionBand = classifyRetention(elapsedMs);
-
-      const weights = { direita: 2.0, cima: 5.0, esquerda: -0.5, baixo: -4.0 };
-      const isProbe = $("cardProbe").style.display !== "none";
-      const mType = item.media_type === "tv" ? "tv" : "movie";
-      const genres = item.genre_ids || [];
-      const key = `${mType}_${item.id}`;
-
-      let delta = weights[gesture];
-      if (mType === "tv" && state.consumeMode === "abandonada") delta -= 3;
-      if (mType === "tv" && state.consumeMode === "maratona") delta += 1.5;
-      if (retentionBand === "retencao_alta") delta += 1.2;
-      if (retentionBand === "pulo_rapido" && (gesture === "baixo" || gesture === "esquerda")) delta -= 1.0;
-
-      state.mediaAffinities[mType] = (state.mediaAffinities[mType] || 0) + delta;
-      genres.forEach(gId => {
-        state.genreAffinities[gId] = (state.genreAffinities[gId] || 0) + delta;
-      });
-
-      if (gesture === "esquerda") {
-        state.snoozedUntil[key] = Date.now() + SNOOZE_MS;
-      } else {
-        state.blockedIds.add(key);
-      }
-      saveLocalMemory();
-
-      const payload = {
-        tmdb_id: item.id,
-        titulo: item.title || item.name,
-        media_type: item.media_type,
-        genero_aba: "Mix Sortido",
-        generos: genres,
-        match_score: item._matchPct || null,
-        gesto: gesture,
-        peso: weights[gesture],
-        tempo_exposicao_ms: elapsedMs,
-        faixa_retencao: retentionBand,
-        teve_trailer_auto: Boolean(state.currentTrailerKey),
-        snooze_ate: gesture === "esquerda" ? new Date(Date.now() + SNOOZE_MS).toISOString() : null,
-        regiao: state.dna.regiao,
-        sonda_quarentena_ativa: isProbe,
-        temporada_atual: item.media_type === "tv" ? state.season : null,
-        modo_consumo: item.media_type === "tv" ? state.consumeMode : null,
-        timestamp: new Date().toISOString()
-      };
-
-      const card = $("swipeCard");
-      card.style.opacity = "0.25";
-
-      if (db) {
-        try {
-          await addDoc(collection(db, "interacoes"), payload);
-          const tagInfo = gesture === "esquerda" ? "adiana por 4d" : gesture;
-          $("statusLine").textContent = `Salvo na nuvem: ${payload.titulo} (${tagInfo})`;
-        } catch (e) {
-          $("statusLine").textContent = "Erro ao gravar no Firestore (verifique modo teste)";
-        }
-      }
-
-      setTimeout(async () => {
-        card.style.opacity = "1";
-        state.currentIndex++;
-        await renderCurrentCard();
-      }, 160);
-    }
-
-    $("btnAudioToggle").addEventListener("click", () => {
-      if (!state.currentTrailerKey) return;
-      state.soundUnlocked = !state.soundUnlocked;
-      applyTrailerEmbed(state.currentTrailerKey, state.soundUnlocked);
-      $("btnAudioToggle").textContent = state.soundUnlocked ? "🔊 Som ativo" : "🔇 Som";
-      $("btnAudioToggle").classList.toggle("active", state.soundUnlocked);
-    });
-
-    document.querySelectorAll(".act-btn").forEach(btn => {
-      btn.addEventListener("click", () => handleSwipe(btn.dataset.gesture));
-    });
-
-    $("seasonSlider").addEventListener("input", (e) => {
-      state.season = Number(e.target.value);
-      $("seasonLabel").textContent = `T${state.season}`;
-    });
-
-    document.querySelectorAll(".mode-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        state.consumeMode = btn.dataset.mode;
-      });
-    });
-
-    $("btnAnaliseIA").addEventListener("click", async () => {
-      const keys = getKeys();
-      if (!keys?.gemini) {
-        alert("Conecte a chave do Gemini primeiro em ⚙️ Chaves.");
-        return;
-      }
-      $("cardInsight").innerHTML = "🧠 <strong>Sub-Motor Contrastivo:</strong> cruzando gestos, retenção e reordenando a fila...";
-      try {
-        let hist = [];
-        if (db) {
-          const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(35));
-          const snap = await getDocs(q);
-          hist = snap.docs.map(d => d.data());
-        }
-
-        if (hist.length === 0) {
-          $("cardInsight").innerHTML = "⚠️ <strong>Sem dados na nuvem ainda:</strong> avalie alguns cartões e tente novamente.";
-          return;
-        }
-
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${keys.gemini}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: `Analise estes ${hist.length} swipes (cima/direita = gostou, baixo = rejeitou, esquerda = adiou por 4 dias), considerando também tempo_exposicao_ms e faixa_retencao de trailer, e resuma em 2 frases diretas as nuances de ritmo, tom, investigação/humor/ação e o que o usuário evita: ${JSON.stringify(hist)}` }] }]
-          })
-        });
-        const data = await res.json();
-        if (data.error) {
-          $("cardInsight").innerHTML = `❌ <strong>Erro Gemini:</strong> ${data.error.message}`;
-          return;
-        }
-        const summary = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Sem resposta da IA.";
-        state.dna.resumo_contrastivo = summary;
-
-        if (db) {
-          await setDoc(doc(db, "perfil_dna", "usuario_principal"), {
-            resumo_contrastivo: summary,
-            atualizado_em: new Date().toISOString()
-          }, { merge: true });
-        }
-
-        const remaining = state.queue.slice(state.currentIndex).filter(isItemAvailable);
-        remaining.forEach((item, idx) => scoreCandidate(item, idx));
-        remaining.sort((a, b) => b._matchPct - a._matchPct);
-        state.queue = [state.queue[state.currentIndex], ...remaining].filter(Boolean);
-        if (state.queue[state.currentIndex]) {
-          $("cardMatch").textContent = `Match ${state.queue[state.currentIndex]._matchPct || 75}%`;
-        }
-
-        $("cardInsight").innerHTML = `<strong>DNA Calibrado (${hist.length} obras):</strong> ${summary}`;
-      } catch (err) {
-        $("cardInsight").innerHTML = `❌ <strong>Falha na leitura:</strong> ${err.message}`;
-      }
-    });
-
-    $("btnConfig").addEventListener("click", () => $("configModal").classList.add("open"));
-
-    $("btnSaveConfig").addEventListener("click", async () => {
-      try {
-        const fbObj = parseFirebaseConfig($("inFirebase").value.trim());
-        const cfg = {
-          tmdb: $("inTmdb").value.trim(),
-          gemini: $("inGemini").value.trim(),
-          region: $("inRegion").value.trim() || "interior-minas-gerais",
-          firebase: fbObj
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
-        state.dna.regiao = cfg.region;
-        $("configModal").classList.remove("open");
-        await initFirebase(cfg.firebase);
-        await fetchBatch(cfg);
-      } catch (err) {
-        alert("Verifique se o bloco firebaseConfig foi colado corretamente.");
-      }
-    });
-
-    (async () => {
-      loadLocalMemory();
-      const saved = getKeys();
-      if (!saved) {
-        $("configModal").classList.add("open");
-        return;
-      }
-      state.dna.regiao = saved.region || "interior-minas-gerais";
-      await initFirebase(saved.firebase);
-      await fetchBatch(saved);
-    })();
-  </script>
-</body>
-</html>
