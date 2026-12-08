@@ -406,6 +406,7 @@
       from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const STORAGE_KEY = "cineradar_keys_v1";
+    const GEMINI_MODEL = "gemini-3.5-flash-lite";
     let db = null;
     let state = {
       mood: "Conforto",
@@ -501,7 +502,7 @@ Responda APENAS em JSON válido neste formato exato:
 Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de grande repercussão nacional/internacional envolvendo protagonista/diretor principal (ignore fofocas comuns).`;
 
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${keys.gemini}`, {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${keys.gemini}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -731,7 +732,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
           return;
         }
 
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${keys.gemini}`, {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${keys.gemini}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
