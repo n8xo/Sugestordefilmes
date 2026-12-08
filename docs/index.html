@@ -88,7 +88,7 @@
       font-weight: 600;
     }
 
-    /* Cartão Principal Limpo */
+    /* Cartão Principal */
     .card-wrap {
       width: 100%;
       max-width: 450px;
@@ -106,7 +106,6 @@
       flex-direction: column;
       transition: transform 0.22s ease, opacity 0.22s ease;
       position: relative;
-      touch-action: none;
       user-select: none;
     }
     .card.dragging { transition: none; }
@@ -131,7 +130,7 @@
     /* Área de Mídia (Pôster + Trailer Automático) */
     .media-box {
       position: relative;
-      height: 332px;
+      height: 326px;
       background: #090b10;
       overflow: hidden;
     }
@@ -186,7 +185,6 @@
     .badge.match { border-color: rgba(129, 140, 248, 0.55); color: #c7d2fe; }
     .badge.probe { border-color: rgba(245, 158, 11, 0.6); color: #fcd34d; }
 
-    /* Controle Único de Som da Sessão */
     .audio-toggle {
       position: absolute;
       bottom: 10px;
@@ -207,7 +205,23 @@
       color: #a7f3d0;
     }
 
-    .card-body { padding: 13px 15px 15px; }
+    /* Faixa Dedicada de Gesto (Sem conflito com player ou botões) */
+    .gesture-pad {
+      margin-top: 4px;
+      margin-bottom: 6px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px dashed rgba(255, 255, 255, 0.09);
+      text-align: center;
+      font-size: 0.71rem;
+      color: var(--muted);
+      touch-action: none;
+      cursor: grab;
+    }
+    .gesture-pad:active { cursor: grabbing; background: rgba(99, 102, 241, 0.08); }
+
+    .card-body { padding: 12px 15px 15px; }
     .title { font-size: 1.18rem; font-weight: 800; line-height: 1.2; margin-bottom: 3px; }
     .meta { font-size: 0.77rem; color: var(--muted); margin-bottom: 9px; }
 
@@ -220,7 +234,7 @@
       font-size: 0.81rem;
       line-height: 1.4;
       color: #dce1eb;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
     .ai-box strong { color: #fff; }
 
@@ -230,7 +244,7 @@
       border: 1px solid var(--border-subtle);
       border-radius: 12px;
       padding: 9px 11px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
     .series-row {
       display: flex;
@@ -271,7 +285,7 @@
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 7px;
-      margin-top: 6px;
+      margin-top: 4px;
     }
     .act-btn {
       border: none;
@@ -422,6 +436,11 @@
           </div>
         </div>
 
+        <!-- Área Dedicada de Gesto (Sem conflito com player ou botões) -->
+        <div class="gesture-pad" id="gesturePad">
+          ↕️ ↔️ Arraste aqui para decidir ou use os botões abaixo
+        </div>
+
         <!-- 4 Gestos -->
         <div class="actions">
           <button class="act-btn btn-down" data-gesture="baixo">
@@ -443,7 +462,7 @@
         </div>
       </div>
     </div>
-    <div class="status-line" id="statusLine">Arraste o cartão ou toque nos botões • Nuvem: aguardando</div>
+    <div class="status-line" id="statusLine">Arraste na faixa ou toque nos botões • Nuvem: aguardando</div>
   </div>
 
   <!-- Modal de Configuração (Salvo apenas no seu celular) -->
@@ -497,6 +516,7 @@
       cardShownAt: Date.now(),
       currentTrailerKey: null,
       soundUnlocked: false,
+      isTransitioning: false,
       blockedIds: new Set(),
       snoozedUntil: {},
       genreAffinities: {},
@@ -802,6 +822,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       }
 
       state.cardShownAt = Date.now();
+      state.isTransitioning = false;
 
       const isTv = item.media_type === "tv";
       const title = item.title || item.name;
@@ -851,9 +872,11 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
     }
 
     async function handleSwipe(gesture) {
+      if (state.isTransitioning) return;
       const item = state.queue[state.currentIndex];
       if (!item) return;
 
+      state.isTransitioning = true;
       $("cardTrailer").src = "";
       $("mediaBox").classList.remove("playing");
       $("btnAudioToggle").style.display = "none";
@@ -934,7 +957,6 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       }, 220);
     }
 
-    // Controle único de som para a sessão
     $("btnAudioToggle").addEventListener("click", (e) => {
       e.stopPropagation();
       if (!state.currentTrailerKey) return;
@@ -944,16 +966,17 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       $("btnAudioToggle").classList.toggle("active", state.soundUnlocked);
     });
 
-    // Gesto de arrastar com o dedo (Touch Swipe)
+    // Gesto isolado na faixa dedicada (sem conflito com o player do YouTube)
+    const padEl = $("gesturePad");
     const cardEl = $("swipeCard");
     const stampEl = $("swipeStamp");
     let startX = 0, startY = 0, dx = 0, dy = 0, tracking = false;
 
     function detectGesture(x, y) {
-      if (Math.abs(x) > Math.abs(y) && Math.abs(x) > 65) {
+      if (Math.abs(x) > Math.abs(y) && Math.abs(x) > 45) {
         return x > 0 ? "direita" : "esquerda";
       }
-      if (Math.abs(y) > Math.abs(x) && Math.abs(y) > 65) {
+      if (Math.abs(y) > Math.abs(x) && Math.abs(y) > 40) {
         return y < 0 ? "cima" : "baixo";
       }
       return null;
@@ -976,8 +999,8 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       stampEl.style.opacity = "1";
     }
 
-    cardEl.addEventListener("touchstart", (e) => {
-      if (e.target.closest("input, button, .series-box")) return;
+    padEl.addEventListener("touchstart", (e) => {
+      if (state.isTransitioning) return;
       const t = e.touches[0];
       startX = t.clientX;
       startY = t.clientY;
@@ -986,17 +1009,17 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       cardEl.classList.add("dragging");
     }, { passive: true });
 
-    cardEl.addEventListener("touchmove", (e) => {
-      if (!tracking) return;
+    padEl.addEventListener("touchmove", (e) => {
+      if (!tracking || state.isTransitioning) return;
       const t = e.touches[0];
       dx = t.clientX - startX;
       dy = t.clientY - startY;
-      const rot = Math.max(-10, Math.min(10, dx * 0.04));
-      cardEl.style.transform = `translate(${dx}px, ${dy}px) rotate(${rot}deg)`;
+      const rot = Math.max(-8, Math.min(8, dx * 0.035));
+      cardEl.style.transform = `translate(${dx * 0.45}px, ${dy * 0.35}px) rotate(${rot}deg)`;
       updateStamp(detectGesture(dx, dy));
     }, { passive: true });
 
-    cardEl.addEventListener("touchend", () => {
+    padEl.addEventListener("touchend", () => {
       if (!tracking) return;
       tracking = false;
       cardEl.classList.remove("dragging");
@@ -1009,7 +1032,6 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       }
     });
 
-    // Eventos dos Botões e Controles
     document.querySelectorAll(".act-btn").forEach(btn => {
       btn.addEventListener("click", () => handleSwipe(btn.dataset.gesture));
     });
