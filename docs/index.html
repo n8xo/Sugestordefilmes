@@ -496,7 +496,7 @@
 
     async function syncHistorySignals() {
       if (!db) return;
-      const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(100));
+      const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(120));
       const snap = await getDocs(q);
       const seen = new Set();
       const mediaScores = { movie: 0, tv: 0 };
@@ -525,23 +525,47 @@
       state.genreAffinities = genreScores;
     }
 
+    // Cruza nota do TMDB, histórico de gêneros/mídia e o texto do DNA calibrado + sinopse
     function scoreCandidate(item) {
-      let score = 52;
+      let score = 54;
       const rating = Number(item.vote_average) || 0;
-      score += Math.min(20, Math.max(-10, (rating - 6) * 6));
+      score += Math.min(18, Math.max(-10, (rating - 6.2) * 6));
 
       const mType = item.media_type === "tv" ? "tv" : "movie";
       const mediaDelta = state.mediaAffinities[mType] || 0;
-      score += Math.max(-18, Math.min(18, mediaDelta * 0.8));
+      score += Math.max(-16, Math.min(16, mediaDelta * 0.7));
 
       const genres = item.genre_ids || [];
       let genreDelta = 0;
       genres.forEach(gId => {
         genreDelta += state.genreAffinities[gId] || 0;
       });
-      score += Math.max(-16, Math.min(18, genreDelta * 0.6));
+      score += Math.max(-15, Math.min(18, genreDelta * 0.6));
 
-      const clamped = Math.max(15, Math.min(99, Math.round(score)));
+      const resumo = (state.dna.resumo_contrastivo || "").toLowerCase();
+      const textoObra = `${item.title || item.name || ""} ${item.overview || ""}`.toLowerCase();
+
+      // Sinais positivos alinhados ao perfil eclético com humor, mistério, investigação, ação ou sobrenatural
+      const positiveKeywords = ["detetive", "mistério", "investig", "sobrenatural", "fantasma", "demônio", "monstro", "herói", "ação", "comédia", "humor", "aventura", "ciência", "ficção"];
+      const posHits = positiveKeywords.filter(k => textoObra.includes(k)).length;
+      score += Math.min(12, posHits * 3);
+
+      // Penalizações baseadas no que o resumo contrastivo aponta como rejeitado
+      if (resumo.includes("novela") || resumo.includes("sofrimento cotidiano")) {
+        if (textoObra.includes("novela") || textoObra.includes("família") && genres.includes(18) && !genres.includes(35)) {
+          score -= 10;
+        }
+      }
+      if (resumo.includes("evita") || resumo.includes("rejeita")) {
+        if (resumo.includes("drama") && genres.includes(18) && !genres.includes(35) && !genres.includes(9648) && !genres.includes(14)) {
+          score -= 12;
+        }
+        if (resumo.includes("crime") && genres.includes(80) && !genres.includes(35) && !genres.includes(9648)) {
+          score -= 10;
+        }
+      }
+
+      const clamped = Math.max(18, Math.min(99, Math.round(score)));
       item._matchPct = clamped;
       return clamped;
     }
@@ -582,7 +606,11 @@
         if (cached.exists()) return cached.data();
       }
 
-      const prompt = `Analise rapidamente a obra "${title}" (${year}, ${tipo}) dentro do gênero "${state.genreLabel}" para um espectador em ${state.dna.regiao}.
+      const dnaHint = state.dna.resumo_contrastivo
+        ? `Perfil do usuário: ${state.dna.resumo_contrastivo}`
+        : `Usuário eclético em ${state.dna.regiao} que aprecia mistério, humor sagaz, ação e sobrenatural.`;
+
+      const prompt = `Analise rapidamente a obra "${title}" (${year}, ${tipo}) dentro do gênero "${state.genreLabel}". ${dnaHint}
 Responda APENAS em JSON válido neste formato exato:
 {
   "insight": "1 frase curta sobre ritmo/atmosfera e consenso real de fóruns (ex: se alguma temporada cai de ritmo)",
@@ -826,7 +854,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       try {
         let hist = [];
         if (db) {
-          const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(25));
+          const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(30));
           const snap = await getDocs(q);
           hist = snap.docs.map(d => d.data());
         }
@@ -840,7 +868,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: `Analise estes ${hist.length} swipes (cima/direita = gostou, baixo = rejeitou, esquerda = adiou) e resuma em 2 frases diretas o padrão de gêneros/ritmo/atmosfera que o usuário busca e o que evita: ${JSON.stringify(hist)}` }] }]
+            contents: [{ parts: [{ text: `Analise estes ${hist.length} swipes (cima/direita = gostou, baixo = rejeitou, esquerda = adiou) de um usuário eclético e resuma em 2 frases diretas os tons/gêneros/ritmos que ele curte ou busca e o que evita: ${JSON.stringify(hist)}` }] }]
           })
         });
         const data = await res.json();
