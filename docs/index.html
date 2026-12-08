@@ -27,7 +27,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 10px 12px 16px;
+      padding: 10px 12px 18px;
       overflow-x: hidden;
     }
 
@@ -38,6 +38,7 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 6px;
+      flex-shrink: 0;
     }
     .brand { font-weight: 800; font-size: 1.12rem; letter-spacing: -0.4px; }
     .brand span { color: var(--accent); }
@@ -61,6 +62,7 @@
       padding: 2px 0 8px;
       margin-bottom: 6px;
       scrollbar-width: none;
+      flex-shrink: 0;
       -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 94%, transparent 100%);
       mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 94%, transparent 100%);
     }
@@ -91,7 +93,6 @@
     .card-wrap {
       width: 100%;
       max-width: 450px;
-      flex: 1;
       display: flex;
       flex-direction: column;
     }
@@ -110,9 +111,10 @@
     /* Área de Mídia (Pôster + Trailer Automático) */
     .media-box {
       position: relative;
-      height: 330px;
+      height: 282px;
       background: #090b10;
       overflow: hidden;
+      flex-shrink: 0;
     }
     .media-box img {
       width: 100%;
@@ -183,20 +185,27 @@
       color: #a7f3d0;
     }
 
-    .card-body { padding: 13px 15px 15px; }
-    .title { font-size: 1.18rem; font-weight: 800; line-height: 1.2; margin-bottom: 3px; }
-    .meta { font-size: 0.77rem; color: var(--muted); margin-bottom: 9px; }
+    .card-body {
+      padding: 12px 15px 15px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      z-index: 10;
+      background: var(--card);
+    }
+    .title { font-size: 1.15rem; font-weight: 800; line-height: 1.2; margin-bottom: 3px; }
+    .meta { font-size: 0.76rem; color: var(--muted); margin-bottom: 8px; }
 
     /* Radar IA */
     .ai-box {
       background: var(--surface);
       border-left: 3px solid rgba(99, 102, 241, 0.8);
-      padding: 9px 11px;
+      padding: 8px 11px;
       border-radius: 10px;
-      font-size: 0.81rem;
-      line-height: 1.4;
+      font-size: 0.8rem;
+      line-height: 1.38;
       color: #dce1eb;
-      margin-bottom: 10px;
+      margin-bottom: 9px;
     }
     .ai-box strong { color: #fff; }
 
@@ -205,20 +214,20 @@
       background: rgba(12, 15, 22, 0.75);
       border: 1px solid var(--border-subtle);
       border-radius: 12px;
-      padding: 9px 11px;
-      margin-bottom: 10px;
+      padding: 8px 11px;
+      margin-bottom: 9px;
     }
     .series-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.77rem;
-      margin-bottom: 5px;
+      font-size: 0.76rem;
+      margin-bottom: 4px;
     }
     input[type="range"] {
       width: 100%;
       accent-color: var(--accent);
-      margin-bottom: 7px;
+      margin-bottom: 6px;
     }
     .mode-pills {
       display: grid;
@@ -229,9 +238,9 @@
       background: var(--surface-solid);
       border: 1px solid var(--border-subtle);
       color: var(--muted);
-      padding: 6px 4px;
+      padding: 5px 4px;
       border-radius: 8px;
-      font-size: 0.71rem;
+      font-size: 0.7rem;
       cursor: pointer;
     }
     .mode-btn.active {
@@ -241,17 +250,20 @@
       font-weight: 600;
     }
 
-    /* 4 Botões de Decisão Diretos e Sem Conflito */
+    /* 4 Botões de Decisão Sempre Visíveis e Clicáveis */
     .actions {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 7px;
-      margin-top: 6px;
+      margin-top: 4px;
+      position: relative;
+      z-index: 12;
+      flex-shrink: 0;
     }
     .act-btn {
       border: none;
       border-radius: 14px;
-      padding: 12px 5px;
+      padding: 11px 5px;
       font-weight: 700;
       font-size: 0.75rem;
       cursor: pointer;
@@ -262,11 +274,11 @@
       transition: transform 0.12s, opacity 0.15s;
     }
     .act-btn:active { transform: scale(0.96); }
-    .act-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-down { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.65); color: #fca5a5; }
-    .btn-left { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.65); color: #fcd34d; }
-    .btn-up   { background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.65); color: #bae6fd; }
-    .btn-right{ background: rgba(16, 185, 129, 0.17); border: 1px solid rgba(16, 185, 129, 0.65); color: #a7f3d0; }
+    .act-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-down { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.65); color: #fca5a5; }
+    .btn-left { background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.65); color: #fcd34d; }
+    .btn-up   { background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.65); color: #bae6fd; }
+    .btn-right{ background: rgba(16, 185, 129, 0.18); border: 1px solid rgba(16, 185, 129, 0.65); color: #a7f3d0; }
 
     /* Modal de Configuração (Chaves Locais) */
     .modal {
@@ -318,6 +330,7 @@
       color: var(--muted);
       text-align: center;
       margin-top: 8px;
+      flex-shrink: 0;
     }
   </style>
 </head>
@@ -398,7 +411,7 @@
         </div>
 
         <!-- 4 Botões de Decisão -->
-        <div class="actions">
+        <div class="actions" id="actionBar">
           <button class="act-btn btn-down" data-gesture="baixo">
             <span>👎 Baixo</span>
             <small>Rejeito</small>
@@ -488,9 +501,12 @@
     const $ = (id) => document.getElementById(id);
 
     function setActionsDisabled(disabled) {
-      document.querySelectorAll(".act-btn, .genre-chip").forEach(el => {
+      document.querySelectorAll(".act-btn").forEach(el => {
         el.disabled = disabled;
       });
+      $("actionBar").style.display = "grid";
+      $("actionBar").style.visibility = "visible";
+      $("actionBar").style.opacity = disabled ? "0.65" : "1";
     }
 
     function getKeys() {
@@ -653,41 +669,47 @@
       const page = Math.floor(Math.random() * 15) + 1;
       const genreParam = state.genreIds === "all" ? "" : `&with_genres=${encodeURIComponent(state.genreIds)}`;
 
-      const [moviesRes, tvRes] = await Promise.all([
-        fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${page}`).then(r => r.json()),
-        fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${page}`).then(r => r.json())
-      ]);
-
-      const combined = [
-        ...(moviesRes.results || []).slice(0, 10).map(m => ({ ...m, media_type: "movie" })),
-        ...(tvRes.results || []).slice(0, 10).map(t => ({ ...t, media_type: "tv" }))
-      ];
-
-      let pool = combined.filter(isItemAvailable);
-
-      if (pool.length === 0) {
-        const altPage = ((page + 4) % 15) + 1;
-        const [altM, altT] = await Promise.all([
-          fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${altPage}`).then(r => r.json()),
-          fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${altPage}`).then(r => r.json())
+      try {
+        const [moviesRes, tvRes] = await Promise.all([
+          fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${page}`).then(r => r.json()),
+          fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${page}`).then(r => r.json())
         ]);
-        const altCombined = [
-          ...(altM.results || []).slice(0, 10).map(m => ({ ...m, media_type: "movie" })),
-          ...(altT.results || []).slice(0, 10).map(t => ({ ...t, media_type: "tv" }))
+
+        const combined = [
+          ...(moviesRes.results || []).slice(0, 10).map(m => ({ ...m, media_type: "movie" })),
+          ...(tvRes.results || []).slice(0, 10).map(t => ({ ...t, media_type: "tv" }))
         ];
-        pool = altCombined.filter(isItemAvailable);
+
+        let pool = combined.filter(isItemAvailable);
+
+        if (pool.length === 0) {
+          const altPage = ((page + 4) % 15) + 1;
+          const [altM, altT] = await Promise.all([
+            fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${altPage}`).then(r => r.json()),
+            fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${altPage}`).then(r => r.json())
+          ]);
+          const altCombined = [
+            ...(altM.results || []).slice(0, 10).map(m => ({ ...m, media_type: "movie" })),
+            ...(altT.results || []).slice(0, 10).map(t => ({ ...t, media_type: "tv" }))
+          ];
+          pool = altCombined.filter(isItemAvailable);
+        }
+
+        if (pool.length === 0) {
+          pool = combined;
+        }
+
+        pool.forEach(scoreCandidate);
+        pool.sort((a, b) => (b._matchPct + (Math.random() * 6 - 3)) - (a._matchPct + (Math.random() * 6 - 3)));
+
+        state.queue = pool;
+        state.currentIndex = 0;
+        await renderCurrentCard();
+      } catch {
+        state.isBusy = false;
+        setActionsDisabled(false);
+        $("cardInsight").textContent = "Não foi possível carregar o gênero agora. Tente tocar novamente.";
       }
-
-      if (pool.length === 0) {
-        pool = combined;
-      }
-
-      pool.forEach(scoreCandidate);
-      pool.sort((a, b) => (b._matchPct + (Math.random() * 6 - 3)) - (a._matchPct + (Math.random() * 6 - 3)));
-
-      state.queue = pool;
-      state.currentIndex = 0;
-      await renderCurrentCard();
     }
 
     function applyTrailerEmbed(videoKey, withSound) {
@@ -933,6 +955,11 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         chip.classList.add("active");
         state.genreIds = chip.dataset.genre;
         state.genreLabel = chip.dataset.label;
+        $("cardTrailer").src = "";
+        $("mediaBox").classList.remove("playing");
+        $("btnAudioToggle").style.display = "none";
+        $("cardInsight").innerHTML = `⏳ Carregando títulos de <strong>${state.genreLabel}</strong>...`;
+
         const keys = getKeys();
         if (keys) {
           await fetchBatch(keys);
