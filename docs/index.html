@@ -111,7 +111,7 @@
     /* Área de Mídia (Pôster + Trailer Automático) */
     .media-box {
       position: relative;
-      height: 282px;
+      height: 278px;
       background: #090b10;
       overflow: hidden;
       flex-shrink: 0;
@@ -257,7 +257,7 @@
       gap: 7px;
       margin-top: 4px;
       position: relative;
-      z-index: 12;
+      z-index: 15;
       flex-shrink: 0;
     }
     .act-btn {
@@ -271,14 +271,15 @@
       flex-direction: column;
       align-items: center;
       gap: 2px;
+      opacity: 1;
+      pointer-events: auto;
       transition: transform 0.12s, opacity 0.15s;
     }
     .act-btn:active { transform: scale(0.96); }
-    .act-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-down { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.65); color: #fca5a5; }
-    .btn-left { background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.65); color: #fcd34d; }
-    .btn-up   { background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.65); color: #bae6fd; }
-    .btn-right{ background: rgba(16, 185, 129, 0.18); border: 1px solid rgba(16, 185, 129, 0.65); color: #a7f3d0; }
+    .btn-down { background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.7); color: #fca5a5; }
+    .btn-left { background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.7); color: #fcd34d; }
+    .btn-up   { background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.7); color: #bae6fd; }
+    .btn-right{ background: rgba(16, 185, 129, 0.20); border: 1px solid rgba(16, 185, 129, 0.7); color: #a7f3d0; }
 
     /* Modal de Configuração (Chaves Locais) */
     .modal {
@@ -474,6 +475,7 @@
     const GEMINI_MODEL = "gemini-3.5-flash-lite";
     const SNOOZE_MS = 4 * 24 * 60 * 60 * 1000;
     let db = null;
+    let unlockTimer = null;
 
     let state = {
       genreIds: "all",
@@ -500,13 +502,31 @@
 
     const $ = (id) => document.getElementById(id);
 
-    function setActionsDisabled(disabled) {
-      document.querySelectorAll(".act-btn").forEach(el => {
-        el.disabled = disabled;
+    function releaseControls() {
+      if (unlockTimer) {
+        clearTimeout(unlockTimer);
+        unlockTimer = null;
+      }
+      state.isBusy = false;
+      const bar = $("actionBar");
+      bar.style.display = "grid";
+      bar.style.visibility = "visible";
+      bar.style.opacity = "1";
+      bar.style.pointerEvents = "auto";
+      document.querySelectorAll(".act-btn").forEach(btn => {
+        btn.disabled = false;
+        btn.style.opacity = "1";
+        btn.style.pointerEvents = "auto";
       });
-      $("actionBar").style.display = "grid";
-      $("actionBar").style.visibility = "visible";
-      $("actionBar").style.opacity = disabled ? "0.65" : "1";
+    }
+
+    function holdControlsBriefly() {
+      state.isBusy = true;
+      document.querySelectorAll(".act-btn").forEach(btn => {
+        btn.style.opacity = "0.75";
+      });
+      if (unlockTimer) clearTimeout(unlockTimer);
+      unlockTimer = setTimeout(releaseControls, 1600);
     }
 
     function getKeys() {
@@ -706,8 +726,7 @@
         state.currentIndex = 0;
         await renderCurrentCard();
       } catch {
-        state.isBusy = false;
-        setActionsDisabled(false);
+        releaseControls();
         $("cardInsight").textContent = "Não foi possível carregar o gênero agora. Tente tocar novamente.";
       }
     }
@@ -802,12 +821,12 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       const item = state.queue[state.currentIndex];
       if (!item) {
         if (keys) await fetchBatch(keys);
+        else releaseControls();
         return;
       }
 
       state.cardShownAt = Date.now();
-      state.isBusy = false;
-      setActionsDisabled(false);
+      releaseControls();
 
       const isTv = item.media_type === "tv";
       const title = item.title || item.name;
@@ -860,8 +879,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       const item = state.queue[state.currentIndex];
       if (!item) return;
 
-      state.isBusy = true;
-      setActionsDisabled(true);
+      holdControlsBriefly();
 
       $("cardTrailer").src = "";
       $("mediaBox").classList.remove("playing");
@@ -931,7 +949,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         card.style.opacity = "1";
         state.currentIndex++;
         await renderCurrentCard();
-      }, 180);
+      }, 160);
     }
 
     $("btnAudioToggle").addEventListener("click", () => {
@@ -948,13 +966,11 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
 
     document.querySelectorAll(".genre-chip").forEach(chip => {
       chip.addEventListener("click", async () => {
-        if (state.isBusy) return;
-        state.isBusy = true;
-        setActionsDisabled(true);
         document.querySelectorAll(".genre-chip").forEach(c => c.classList.remove("active"));
         chip.classList.add("active");
         state.genreIds = chip.dataset.genre;
         state.genreLabel = chip.dataset.label;
+        releaseControls();
         $("cardTrailer").src = "";
         $("mediaBox").classList.remove("playing");
         $("btnAudioToggle").style.display = "none";
@@ -963,9 +979,6 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         const keys = getKeys();
         if (keys) {
           await fetchBatch(keys);
-        } else {
-          state.isBusy = false;
-          setActionsDisabled(false);
         }
       });
     });
