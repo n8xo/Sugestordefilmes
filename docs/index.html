@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CineRadar — Descoberta Psicológica</title>
+  <title>CineRadar — Catálogo por Gêneros</title>
   <style>
     :root {
       --bg: #0d0f14;
@@ -48,8 +48,8 @@
       cursor: pointer;
     }
 
-    /* Seletor de Humor */
-    .mood-bar {
+    /* Barra de Todos os Gêneros */
+    .genre-bar {
       width: 100%;
       max-width: 440px;
       display: flex;
@@ -57,19 +57,21 @@
       overflow-x: auto;
       padding-bottom: 8px;
       margin-bottom: 8px;
+      scrollbar-width: none;
     }
-    .mood-chip {
+    .genre-bar::-webkit-scrollbar { display: none; }
+    .genre-chip {
       background: var(--surface);
       border: 1px solid #2d3548;
       color: var(--muted);
       padding: 6px 12px;
       border-radius: 999px;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       white-space: nowrap;
       cursor: pointer;
       transition: 0.2s;
     }
-    .mood-chip.active {
+    .genre-chip.active {
       background: var(--accent);
       color: #fff;
       border-color: var(--accent);
@@ -305,12 +307,27 @@
     </div>
   </header>
 
-  <!-- Seletor de Humor Contextual -->
-  <div class="mood-bar" id="moodBar">
-    <button class="mood-chip active" data-mood="Conforto">☕ Conforto</button>
-    <button class="mood-chip" data-mood="Tensao">⚡ Tensão</button>
-    <button class="mood-chip" data-mood="Imersao">🌌 Imersão</button>
-    <button class="mood-chip" data-mood="Leve">🌤️ Leve</button>
+  <!-- Barra de Todos os Gêneros -->
+  <div class="genre-bar" id="genreBar">
+    <button class="genre-chip active" data-genre="all" data-label="Todos">✨ Todos</button>
+    <button class="genre-chip" data-genre="18" data-label="Drama">🎭 Drama</button>
+    <button class="genre-chip" data-genre="28,10759" data-label="Ação">💥 Ação</button>
+    <button class="genre-chip" data-genre="12,10759" data-label="Aventura">🧭 Aventura</button>
+    <button class="genre-chip" data-genre="878,10765" data-label="Ficção Científica">🚀 Ficção Científica</button>
+    <button class="genre-chip" data-genre="14,10765" data-label="Fantasia">🐉 Fantasia</button>
+    <button class="genre-chip" data-genre="53" data-label="Suspense">🔪 Suspense</button>
+    <button class="genre-chip" data-genre="9648" data-label="Mistério">🕵️ Mistério</button>
+    <button class="genre-chip" data-genre="80" data-label="Crime">🚨 Crime</button>
+    <button class="genre-chip" data-genre="27" data-label="Terror">👻 Terror</button>
+    <button class="genre-chip" data-genre="10749" data-label="Romance">💘 Romance</button>
+    <button class="genre-chip" data-genre="35" data-label="Comédia">😂 Comédia</button>
+    <button class="genre-chip" data-genre="16" data-label="Animação">🎨 Animação</button>
+    <button class="genre-chip" data-genre="10751" data-label="Família">👨‍👩‍👧 Família</button>
+    <button class="genre-chip" data-genre="99" data-label="Documentário">🎥 Documentário</button>
+    <button class="genre-chip" data-genre="36" data-label="História">📜 História</button>
+    <button class="genre-chip" data-genre="10752,10768" data-label="Guerra">⚔️ Guerra</button>
+    <button class="genre-chip" data-genre="37" data-label="Faroeste">🤠 Faroeste</button>
+    <button class="genre-chip" data-genre="10402" data-label="Música">🎵 Música</button>
   </div>
 
   <!-- Cartão Estilo Tinder -->
@@ -419,7 +436,8 @@
     let db = null;
 
     let state = {
-      mood: "Conforto",
+      genreIds: "all",
+      genreLabel: "Todos",
       queue: [],
       currentIndex: 0,
       season: 1,
@@ -476,13 +494,13 @@
       }
     }
 
-    // Lê histórico recente para evitar repetição e calcular afinidade por formato/ritmo
     async function syncHistorySignals() {
       if (!db) return;
-      const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(80));
+      const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(100));
       const snap = await getDocs(q);
       const seen = new Set();
       const mediaScores = { movie: 0, tv: 0 };
+      const genreScores = {};
 
       snap.docs.forEach(d => {
         const data = d.data();
@@ -494,15 +512,21 @@
         if (data.modo_consumo === "abandonada") delta -= 3;
         if (data.modo_consumo === "maratona") delta += 1.5;
         mediaScores[mType] += delta;
+
+        if (Array.isArray(data.generos)) {
+          data.generos.forEach(gId => {
+            genreScores[gId] = (genreScores[gId] || 0) + delta;
+          });
+        }
       });
 
       state.seenIds = seen;
       state.mediaAffinities = mediaScores;
+      state.genreAffinities = genreScores;
     }
 
-    // Calcula pontuação de afinidade do item para o humor atual e histórico
     function scoreCandidate(item) {
-      let score = 50;
+      let score = 52;
       const rating = Number(item.vote_average) || 0;
       score += Math.min(20, Math.max(-10, (rating - 6) * 6));
 
@@ -510,45 +534,25 @@
       const mediaDelta = state.mediaAffinities[mType] || 0;
       score += Math.max(-18, Math.min(18, mediaDelta * 0.8));
 
-      // Ajuste contextual pelo humor ativo
       const genres = item.genre_ids || [];
-      const moodBoostGenres = {
-        Conforto: [18, 10751, 35, 10402],
-        Tensao: [53, 80, 9648, 27],
-        Imersao: [878, 14, 12, 36],
-        Leve: [35, 10749, 16, 10751]
-      };
-      const preferred = moodBoostGenres[state.mood] || [];
-      const hits = genres.filter(g => preferred.includes(g)).length;
-      score += hits * 6;
+      let genreDelta = 0;
+      genres.forEach(gId => {
+        genreDelta += state.genreAffinities[gId] || 0;
+      });
+      score += Math.max(-16, Math.min(18, genreDelta * 0.6));
 
-      // Penaliza levemente conteúdo infantil exagerado quando o resumo contrastivo indica foco adulto/dramático
-      const resumo = (state.dna.resumo_contrastivo || "").toLowerCase();
-      if (resumo.includes("infantil") && resumo.includes("evita") && genres.includes(16)) {
-        score -= 14;
-      }
-      if (resumo.includes("séries longas") && resumo.includes("evita") && mType === "tv") {
-        score -= 10;
-      }
-
-      const clamped = Math.max(12, Math.min(99, Math.round(score)));
+      const clamped = Math.max(15, Math.min(99, Math.round(score)));
       item._matchPct = clamped;
       return clamped;
     }
 
     async function fetchBatch(keys) {
-      const genreByMood = {
-        Conforto: "35,10751,18",
-        Tensao: "53,80,9648",
-        Imersao: "878,14,12",
-        Leve: "35,10749,16"
-      };
-      const g = genreByMood[state.mood] || "18";
       const page = Math.floor(Math.random() * 6) + 1;
+      const genreParam = state.genreIds === "all" ? "" : `&with_genres=${encodeURIComponent(state.genreIds)}`;
 
       const [moviesRes, tvRes] = await Promise.all([
-        fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc&with_genres=${g}&page=${page}`).then(r => r.json()),
-        fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc&with_genres=${g}&page=${page}`).then(r => r.json())
+        fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${page}`).then(r => r.json()),
+        fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreParam}&page=${page}`).then(r => r.json())
       ]);
 
       const combined = [
@@ -556,13 +560,11 @@
         ...(tvRes.results || []).slice(0, 8).map(t => ({ ...t, media_type: "tv" }))
       ];
 
-      // Filtra obras já avaliadas no histórico
       const fresh = combined.filter(it => !state.seenIds.has(`${it.media_type}_${it.id}`));
       const pool = fresh.length > 0 ? fresh : combined;
 
-      // Rankeia pela pontuação do Dia 1 com leve variação para manter descoberta viva
       pool.forEach(scoreCandidate);
-      pool.sort((a, b) => (b._matchPct + (Math.random() * 8 - 4)) - (a._matchPct + (Math.random() * 8 - 4)));
+      pool.sort((a, b) => (b._matchPct + (Math.random() * 6 - 3)) - (a._matchPct + (Math.random() * 6 - 3)));
 
       state.queue = pool;
       state.currentIndex = 0;
@@ -580,7 +582,7 @@
         if (cached.exists()) return cached.data();
       }
 
-      const prompt = `Analise rapidamente a obra "${title}" (${year}, ${tipo}) para um espectador em ${state.dna.regiao} em humor "${state.mood}".
+      const prompt = `Analise rapidamente a obra "${title}" (${year}, ${tipo}) dentro do gênero "${state.genreLabel}" para um espectador em ${state.dna.regiao}.
 Responda APENAS em JSON válido neste formato exato:
 {
   "insight": "1 frase curta sobre ritmo/atmosfera e consenso real de fóruns (ex: se alguma temporada cai de ritmo)",
@@ -624,7 +626,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       const year = (item.release_date || item.first_air_date || "").slice(0, 4);
 
       $("cardTitle").textContent = title;
-      $("cardMeta").textContent = `${year} • Humor: ${state.mood} • ${state.dna.regiao}`;
+      $("cardMeta").textContent = `${year} • Gênero: ${state.genreLabel} • ${state.dna.regiao}`;
       $("cardType").textContent = isTv ? "Série" : "Filme";
       $("cardMatch").textContent = `Match ${item._matchPct || 75}%`;
       $("cardScore").textContent = `★ ${(item.vote_average || 0).toFixed(1)}`;
@@ -665,21 +667,26 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       const weights = { direita: 2.0, cima: 5.0, esquerda: -0.5, baixo: -4.0 };
       const isProbe = $("cardProbe").style.display !== "none";
       const mType = item.media_type === "tv" ? "tv" : "movie";
+      const genres = item.genre_ids || [];
 
       let delta = weights[gesture];
       if (mType === "tv" && state.consumeMode === "abandonada") delta -= 3;
       if (mType === "tv" && state.consumeMode === "maratona") delta += 1.5;
       state.mediaAffinities[mType] = (state.mediaAffinities[mType] || 0) + delta;
+      genres.forEach(gId => {
+        state.genreAffinities[gId] = (state.genreAffinities[gId] || 0) + delta;
+      });
       state.seenIds.add(`${mType}_${item.id}`);
 
       const payload = {
         tmdb_id: item.id,
         titulo: item.title || item.name,
         media_type: item.media_type,
+        genero_aba: state.genreLabel,
+        generos: genres,
         match_score: item._matchPct || null,
         gesto: gesture,
         peso: weights[gesture],
-        humor_momento: state.mood,
         regiao: state.dna.regiao,
         sonda_quarentena_ativa: isProbe,
         temporada_atual: item.media_type === "tv" ? state.season : null,
@@ -785,11 +792,12 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       btn.addEventListener("click", () => handleSwipe(btn.dataset.gesture));
     });
 
-    document.querySelectorAll(".mood-chip").forEach(chip => {
+    document.querySelectorAll(".genre-chip").forEach(chip => {
       chip.addEventListener("click", async () => {
-        document.querySelectorAll(".mood-chip").forEach(c => c.classList.remove("active"));
+        document.querySelectorAll(".genre-chip").forEach(c => c.classList.remove("active"));
         chip.classList.add("active");
-        state.mood = chip.dataset.mood;
+        state.genreIds = chip.dataset.genre;
+        state.genreLabel = chip.dataset.label;
         const keys = getKeys();
         if (keys) await fetchBatch(keys);
       });
@@ -808,7 +816,6 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       });
     });
 
-    // Sub-Motor Contrastivo + Persistência do DNA + Reordenação imediata da fila
     $("btnAnaliseIA").addEventListener("click", async () => {
       const keys = getKeys();
       if (!keys?.gemini) {
@@ -833,7 +840,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: `Analise estes ${hist.length} swipes (cima/direita = gostou, baixo = rejeitou, esquerda = adiou) e resuma em 2 frases diretas o padrão de ritmo/atmosfera que o usuário busca e o que evita: ${JSON.stringify(hist)}` }] }]
+            contents: [{ parts: [{ text: `Analise estes ${hist.length} swipes (cima/direita = gostou, baixo = rejeitou, esquerda = adiou) e resuma em 2 frases diretas o padrão de gêneros/ritmo/atmosfera que o usuário busca e o que evita: ${JSON.stringify(hist)}` }] }]
           })
         });
         const data = await res.json();
@@ -851,7 +858,6 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
           }, { merge: true });
         }
 
-        // Reordena a fila restante com base no DNA recém-calibrado
         const remaining = state.queue.slice(state.currentIndex);
         remaining.forEach(scoreCandidate);
         remaining.sort((a, b) => b._matchPct - a._matchPct);
