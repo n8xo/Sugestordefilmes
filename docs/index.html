@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CineRadar — Descoberta Psicológica</title>
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --card: #171b24;
+      --surface: #202634;
+      --text: #f3f5f8;
+      --muted: #98a2b3;
+      --accent: #6366f1;
+      --green: #10b981;
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+    header {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .brand { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.5px; }
+    .brand span { color: var(--accent); }
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid #2d3548;
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    /* Seletor de Humor */
+    .mood-bar {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+    .mood-chip {
+      background: var(--surface);
+      border: 1px solid #2d3548;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .mood-chip.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Cartão Principal */
+    .card-wrap {
+      width: 100%;
+      max-width: 440px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid #262d3d;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.45);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+      position: relative;
+      touch-action: none;
+      user-select: none;
+    }
+    .card.dragging { transition: none; }
+
+    .swipe-stamp {
+      position: absolute;
+      top: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 10px;
+      font-weight: 900;
+      font-size: 0.95rem;
+      letter-spacing: 1px;
+      z-index: 10;
+      opacity: 0;
+      pointer-events: none;
+      background: rgba(13, 15, 20, 0.88);
+      border: 2px solid #fff;
+    }
+
+    .poster-box {
+      position: relative;
+      height: 295px;
+      background: #11151d;
+    }
+    .poster-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+    .poster-gradient {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, var(--card) 5%, rgba(13,15,20,0.15) 65%, transparent 100%);
+    }
+    .badges {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .badge {
+      background: rgba(13, 15, 20, 0.82);
+      backdrop-filter: blur(6px);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .badge.probe { border-color: var(--amber); color: var(--amber); }
+    .card-body { padding: 14px 16px 16px; }
+    .title { font-size: 1.22rem; font-weight: 800; line-height: 1.2; margin-bottom: 4px; }
+    .meta { font-size: 0.8rem; color: var(--muted); margin-bottom: 10px; }
+
+    /* Insight Psicológico / Fóruns */
+    .ai-box {
+      background: var(--surface);
+      border-left: 3px solid var(--accent);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.83rem;
+      line-height: 1.4;
+      color: #dce1eb;
+      margin-bottom: 12px;
+    }
+    .ai-box strong { color: #fff; }
+
+    /* Barra de Volume / Temporada e Modo (Séries) */
+    .series-box {
+      background: #121620;
+      border: 1px solid #272f42;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .series-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      margin-bottom: 6px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      margin-bottom: 8px;
+      touch-action: pan-x;
+    }
+    .mode-pills {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+    .mode-btn {
+      background: var(--surface);
+      border: 1px solid #2d3548;
+      color: var(--muted);
+      padding: 5px 4px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: rgba(99, 102, 241, 0.22);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* Botões de Gesto Estilo Tinder */
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .act-btn {
+      border: none;
+      border-radius: 14px;
+      padding: 12px 6px;
+      font-weight: 700;
+      font-size: 0.76rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      color: #fff;
+      transition: transform 0.12s;
+    }
+    .act-btn:active { transform: scale(0.95); }
+    .btn-down { background: rgba(239, 68, 68, 0.18); border: 1px solid var(--red); color: #fca5a5; }
+    .btn-left { background: rgba(245, 158, 11, 0.18); border: 1px solid var(--amber); color: #fcd34d; }
+    .btn-up   { background: rgba(56, 189, 248, 0.18); border: 1px solid var(--blue); color: #bae6fd; }
+    .btn-right{ background: rgba(16, 185, 129, 0.22); border: 1px solid var(--green); color: #a7f3d0; }
+
+    /* Modal de Configuração (Chaves Locais) */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 10, 14, 0.94);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      z-index: 50;
+      overflow-y: auto;
+    }
+    .modal.open { display: flex; }
+    .modal-card {
+      background: var(--card);
+      border: 1px solid #2e364a;
+      border-radius: 18px;
+      padding: 18px;
+      width: 100%;
+      max-width: 420px;
+    }
+    .modal-card h2 { font-size: 1.1rem; margin-bottom: 6px; }
+    .modal-card p { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; line-height: 1.4; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid #2e364a;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 0.82rem;
+    }
+    .save-btn {
+      width: 100%;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 11px;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    .status-line {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">Cine<span>Radar</span> <small style="font-size:0.7rem;color:var(--muted);font-weight:500;">MG</small></div>
+    <div style="display:flex;gap:6px;">
+      <button class="icon-btn" id="btnAnaliseIA">🧠 Calibrar IA</button>
+      <button class="icon-btn" id="btnConfig">⚙️ Chaves</button>
+    </div>
+  </header>
+
+  <!-- Seletor de Humor Contextual -->
+  <div class="mood-bar" id="moodBar">
+    <button class="mood-chip active" data-mood="Conforto">☕ Conforto</button>
+    <button class="mood-chip" data-mood="Tensao">⚡ Tensão</button>
+    <button class="mood-chip" data-mood="Imersao">🌌 Imersão</button>
+    <button class="mood-chip" data-mood="Leve">🌤️ Leve</button>
+  </div>
+
+  <!-- Cartão Estilo Tinder -->
+  <div class="card-wrap">
+    <div class="card" id="swipeCard">
+      <div class="swipe-stamp" id="swipeStamp">QUERO VER</div>
+      <div class="poster-box">
+        <img id="cardPoster" src="" alt="Poster" />
+        <div class="poster-gradient"></div>
+        <div class="badges">
+          <span class="badge" id="cardType">Filme</span>
+          <span class="badge" id="cardScore">★ 0.0</span>
+          <span class="badge probe" id="cardProbe" style="display:none;">🛡️ Sonda Quarentena</span>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <div class="title" id="cardTitle">Carregando recomendações...</div>
+        <div class="meta" id="cardMeta">Conectando ao TMDB e Firestore</div>
+
+        <div class="ai-box" id="cardInsight">
+          Configure suas chaves no botão <strong>⚙️ Chaves</strong> no canto superior para ativar o motor híbrido.
+        </div>
+
+        <!-- Controle de Volume / Temporada e Consumo (Aparece em Séries) -->
+        <div class="series-box" id="seriesControls" style="display:none;">
+          <div class="series-row">
+            <span>Volume / Temporada: <strong id="seasonLabel">T1</strong></span>
+            <span id="totalSeasonsLabel" style="color:var(--muted);">de 1</span>
+          </div>
+          <input type="range" id="seasonSlider" min="1" max="12" value="1" />
+          <div class="mode-pills" id="modePills">
+            <button class="mode-btn active" data-mode="maratona">Maratona</button>
+            <button class="mode-btn" data-mode="picado">Picado</button>
+            <button class="mode-btn" data-mode="pausada">Pausada</button>
+            <button class="mode-btn" data-mode="abandonada">Abandonei</button>
+          </div>
+        </div>
+
+        <!-- 4 Gestos -->
+        <div class="actions">
+          <button class="act-btn btn-down" data-gesture="baixo">
+            <span>👎 Baixo</span>
+            <small>Rejeito</small>
+          </button>
+          <button class="act-btn btn-left" data-gesture="esquerda">
+            <span>⏳ Esquerda</span>
+            <small>Não agora</small>
+          </button>
+          <button class="act-btn btn-up" data-gesture="cima">
+            <span>🔥 Cima</span>
+            <small>Obra-prima</small>
+          </button>
+          <button class="act-btn btn-right" data-gesture="direita">
+            <span>💚 Direita</span>
+            <small>Quero ver</small>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="status-line" id="statusLine">Arraste o cartão ou toque nos botões • Nuvem: aguardando</div>
+  </div>
+
+  <!-- Modal de Configuração (Salvo apenas no seu celular) -->
+  <div class="modal" id="configModal">
+    <div class="modal-card">
+      <h2>Conexões Privadas do Aparelho</h2>
+      <p>Suas chaves ficam salvas apenas na memória deste navegador e nunca vão para o GitHub.</p>
+
+      <div class="field">
+        <label>Chave API do TMDB (v3)</label>
+        <input type="password" id="inTmdb" placeholder="Cole sua API Key do TMDB..." />
+      </div>
+
+      <div class="field">
+        <label>Chave API do Google AI Studio (Gemini)</label>
+        <input type="password" id="inGemini" placeholder="AIzaSy..." />
+      </div>
+
+      <div class="field">
+        <label>Região de Contexto (Filtro Anti-Bolha)</label>
+        <input type="text" id="inRegion" value="interior-minas-gerais" />
+      </div>
+
+      <div class="field">
+        <label>Objeto firebaseConfig (cole o bloco { ... } do Firebase)</label>
+        <textarea id="inFirebase" rows="5" placeholder='{"apiKey":"...","projectId":"sugestor-filmes-b57de",...}'></textarea>
+      </div>
+
+      <button class="save-btn" id="btnSaveConfig">Salvar e Iniciar Motor</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, doc, setDoc, getDoc, query, orderBy, limit }
+      from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const STORAGE_KEY = "cineradar_keys_v1";
+    let db = null;
+    let state = {
+      mood: "Conforto",
+      queue: [],
+      currentIndex: 0,
+      season: 1,
+      consumeMode: "maratona",
+      dna: {
+        regiao: "interior-minas-gerais",
+        fatores_isolados: [],
+        quarentena_artistas: {}
+      }
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function getKeys() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || null; }
+      catch { return null; }
+    }
+
+    function parseFirebaseConfig(raw) {
+      const cleaned = raw
+        .replace(/const\s+firebaseConfig\s*=\s*/g, "")
+        .replace(/;+\s*$/g, "")
+        .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
+      return JSON.parse(cleaned);
+    }
+
+    async function initFirebase(cfgObj) {
+      const app = initializeApp(cfgObj);
+      db = getFirestore(app);
+      $("statusLine").textContent = `Nuvem ativa: ${cfgObj.projectId}`;
+      await loadOrCreateDNA();
+    }
+
+    async function loadOrCreateDNA() {
+      if (!db) return;
+      const ref = doc(db, "perfil_dna", "usuario_principal");
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        state.dna = { ...state.dna, ...snap.data() };
+      } else {
+        await setDoc(ref, {
+          regiao: state.dna.regiao,
+          pesos: { ancora_humana: 0.30, assinatura_sensorial: 0.25, estado_contextual: 0.25, validacao_foruns: 0.20 },
+          fatores_isolados: [],
+          quarentena_artistas: {},
+          criado_em: new Date().toISOString()
+        });
+      }
+    }
+
+    async function fetchBatch(keys) {
+      const genreByMood = {
+        Conforto: "35,10751,18",
+        Tensao: "53,80,9648",
+        Imersao: "878,14,12",
+        Leve: "35,10749,16"
+      };
+      const g = genreByMood[state.mood] || "18";
+      const page = Math.floor(Math.random() * 5) + 1;
+
+      const [moviesRes, tvRes] = await Promise.all([
+        fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc&with_genres=${g}&page=${page}`).then(r => r.json()),
+        fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc&with_genres=${g}&page=${page}`).then(r => r.json())
+      ]);
+
+      const movies = (moviesRes.results || []).slice(0, 6).map(m => ({ ...m, media_type: "movie" }));
+      const tv = (tvRes.results || []).slice(0, 6).map(t => ({ ...t, media_type: "tv" }));
+      state.queue = [...movies, ...tv].sort(() => Math.random() - 0.5);
+      state.currentIndex = 0;
+      renderCurrentCard();
+    }
+
+    async function enrichWithGemini(item, keys) {
+      const title = item.title || item.name;
+      const year = (item.release_date || item.first_air_date || "").slice(0, 4);
+      const tipo = item.media_type === "tv" ? "série" : "filme";
+
+      if (db) {
+        const cacheRef = doc(db, "cache_foruns", `${item.media_type}_${item.id}`);
+        const cached = await getDoc(cacheRef);
+        if (cached.exists()) return cached.data();
+      }
+
+      const prompt = `Analise rapidamente a obra "${title}" (${year}, ${tipo}) para um espectador em ${state.dna.regiao} em humor "${state.mood}".
+Responda APENAS em JSON válido neste formato exato:
+{
+  "insight": "1 frase curta sobre ritmo/atmosfera e consenso real de fóruns (ex: se alguma temporada cai de ritmo)",
+  "alerta_grave": false
+}
+Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de grande repercussão nacional/internacional envolvendo protagonista/diretor principal (ignore fofocas comuns).`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${keys.gemini}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            tools: [{ google_search: {} }]
+          })
+        });
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : { insight: item.overview || "Sem resumo disponível.", alerta_grave: false };
+
+        if (db) {
+          await setDoc(doc(db, "cache_foruns", `${item.media_type}_${item.id}`), parsed);
+        }
+        return parsed;
+      } catch {
+        return { insight: item.overview || "Sinopse carregada via TMDB.", alerta_grave: false };
+      }
+    }
+
+    async function renderCurrentCard() {
+      const keys = getKeys();
+      const item = state.queue[state.currentIndex];
+      if (!item) {
+        if (keys) await fetchBatch(keys);
+        return;
+      }
+
+      const isTv = item.media_type === "tv";
+      const title = item.title || item.name;
+      const year = (item.release_date || item.first_air_date || "").slice(0, 4);
+
+      $("cardTitle").textContent = title;
+      $("cardMeta").textContent = `${year} • Humor: ${state.mood} • ${state.dna.regiao}`;
+      $("cardType").textContent = isTv ? "Série" : "Filme";
+      $("cardScore").textContent = `★ ${(item.vote_average || 0).toFixed(1)}`;
+      $("cardPoster").src = item.poster_path
+        ? `https://image.tmdb.org/t/p/w780${item.poster_path}`
+        : "https://via.placeholder.com/500x750/171b24/98a2b3?text=Sem+Poster";
+
+      if (isTv) {
+        $("seriesControls").style.display = "block";
+        state.season = 1;
+        $("seasonSlider").max = 12;
+        $("seasonSlider").value = 1;
+        $("seasonLabel").textContent = "T1";
+        $("totalSeasonsLabel").textContent = "ajuste onde parou";
+      } else {
+        $("seriesControls").style.display = "none";
+      }
+
+      $("cardInsight").innerHTML = "🔍 Cruzando atmosfera e consenso em fóruns...";
+      $("cardProbe").style.display = "none";
+      $("swipeStamp").style.opacity = "0";
+
+      if (keys?.gemini) {
+        const aiData = await enrichWithGemini(item, keys);
+        $("cardInsight").innerHTML = `<strong>Radar IA:</strong> ${aiData.insight}`;
+        if (aiData.alerta_grave) {
+          $("cardProbe").style.display = "inline-block";
+        }
+      } else {
+        $("cardInsight").textContent = item.overview || "Sem sinopse.";
+      }
+    }
+
+    async function handleSwipe(gesture) {
+      const item = state.queue[state.currentIndex];
+      if (!item) return;
+
+      const weights = { direita: 2.0, cima: 5.0, esquerda: -0.5, baixo: -4.0 };
+      const isProbe = $("cardProbe").style.display !== "none";
+
+      const payload = {
+        tmdb_id: item.id,
+        titulo: item.title || item.name,
+        media_type: item.media_type,
+        gesto: gesture,
+        peso: weights[gesture],
+        humor_momento: state.mood,
+        regiao: state.dna.regiao,
+        sonda_quarentena_ativa: isProbe,
+        temporada_atual: item.media_type === "tv" ? state.season : null,
+        modo_consumo: item.media_type === "tv" ? state.consumeMode : null,
+        timestamp: new Date().toISOString()
+      };
+
+      const card = $("swipeCard");
+      card.classList.remove("dragging");
+      const dirMap = {
+        direita: "translateX(140px) rotate(8deg)",
+        esquerda: "translateX(-140px) rotate(-8deg)",
+        cima: "translateY(-120px)",
+        baixo: "translateY(120px)"
+      };
+      card.style.transform = dirMap[gesture];
+      card.style.opacity = "0.15";
+
+      if (db) {
+        try {
+          await addDoc(collection(db, "interacoes"), payload);
+          $("statusLine").textContent = `Salvo na nuvem: ${payload.titulo} (${gesture})`;
+        } catch (e) {
+          $("statusLine").textContent = "Erro ao gravar no Firestore (verifique modo teste)";
+        }
+      }
+
+      setTimeout(() => {
+        card.style.transform = "none";
+        card.style.opacity = "1";
+        state.currentIndex++;
+        renderCurrentCard();
+      }, 220);
+    }
+
+    // Gesto de arrastar com o dedo (Touch Swipe)
+    const cardEl = $("swipeCard");
+    const stampEl = $("swipeStamp");
+    let startX = 0, startY = 0, dx = 0, dy = 0, tracking = false;
+
+    function detectGesture(x, y) {
+      if (Math.abs(x) > Math.abs(y) && Math.abs(x) > 65) {
+        return x > 0 ? "direita" : "esquerda";
+      }
+      if (Math.abs(y) > Math.abs(x) && Math.abs(y) > 65) {
+        return y < 0 ? "cima" : "baixo";
+      }
+      return null;
+    }
+
+    function updateStamp(gesture) {
+      const labels = {
+        direita: { txt: "💚 QUERO VER", col: "#10b981" },
+        esquerda: { txt: "⏳ NÃO AGORA", col: "#f59e0b" },
+        cima: { txt: "🔥 OBRA-PRIMA", col: "#38bdf8" },
+        baixo: { txt: "👎 REJEITO", col: "#ef4444" }
+      };
+      if (!gesture || !labels[gesture]) {
+        stampEl.style.opacity = "0";
+        return;
+      }
+      stampEl.textContent = labels[gesture].txt;
+      stampEl.style.borderColor = labels[gesture].col;
+      stampEl.style.color = labels[gesture].col;
+      stampEl.style.opacity = "1";
+    }
+
+    cardEl.addEventListener("touchstart", (e) => {
+      if (e.target.closest("input, button, .series-box")) return;
+      const t = e.touches[0];
+      startX = t.clientX;
+      startY = t.clientY;
+      dx = 0; dy = 0;
+      tracking = true;
+      cardEl.classList.add("dragging");
+    }, { passive: true });
+
+    cardEl.addEventListener("touchmove", (e) => {
+      if (!tracking) return;
+      const t = e.touches[0];
+      dx = t.clientX - startX;
+      dy = t.clientY - startY;
+      const rot = Math.max(-10, Math.min(10, dx * 0.04));
+      cardEl.style.transform = `translate(${dx}px, ${dy}px) rotate(${rot}deg)`;
+      updateStamp(detectGesture(dx, dy));
+    }, { passive: true });
+
+    cardEl.addEventListener("touchend", () => {
+      if (!tracking) return;
+      tracking = false;
+      cardEl.classList.remove("dragging");
+      stampEl.style.opacity = "0";
+      const chosen = detectGesture(dx, dy);
+      if (chosen) {
+        handleSwipe(chosen);
+      } else {
+        cardEl.style.transform = "none";
+      }
+    });
+
+    // Eventos dos Botões e Controles
+    document.querySelectorAll(".act-btn").forEach(btn => {
+      btn.addEventListener("click", () => handleSwipe(btn.dataset.gesture));
+    });
+
+    document.querySelectorAll(".mood-chip").forEach(chip => {
+      chip.addEventListener("click", async () => {
+        document.querySelectorAll(".mood-chip").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        state.mood = chip.dataset.mood;
+        const keys = getKeys();
+        if (keys) await fetchBatch(keys);
+      });
+    });
+
+    $("seasonSlider").addEventListener("input", (e) => {
+      state.season = Number(e.target.value);
+      $("seasonLabel").textContent = `T${state.season}`;
+    });
+
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.consumeMode = btn.dataset.mode;
+      });
+    });
+
+    $("btnAnaliseIA").addEventListener("click", async () => {
+      const keys = getKeys();
+      if (!db || !keys?.gemini) {
+        alert("Conecte o Firebase e o Gemini primeiro em ⚙️ Chaves.");
+        return;
+      }
+      $("cardInsight").innerHTML = "🧠 <strong>Sub-Motor Contrastivo:</strong> comparando o que você amou vs. rejeitou...";
+      const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(20));
+      const snap = await getDocs(q);
+      const hist = snap.docs.map(d => d.data());
+
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${keys.gemini}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `Analise este histórico recente de swipes (gesto cima/direita = positivo, baixo = rejeição, esquerda = adiamento) e resuma em 2 frases diretas qual padrão de ritmo/atmosfera o usuário busca hoje e o que está evitando: ${JSON.stringify(hist)}` }] }]
+        })
+      });
+      const data = await res.json();
+      const summary = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Continue deslizando mais cartões para calibrar.";
+      $("cardInsight").innerHTML = `<strong>Diagnóstico Contrastivo:</strong> ${summary}`;
+    });
+
+    $("btnConfig").addEventListener("click", () => $("configModal").classList.add("open"));
+
+    $("btnSaveConfig").addEventListener("click", async () => {
+      try {
+        const fbObj = parseFirebaseConfig($("inFirebase").value.trim());
+        const cfg = {
+          tmdb: $("inTmdb").value.trim(),
+          gemini: $("inGemini").value.trim(),
+          region: $("inRegion").value.trim() || "interior-minas-gerais",
+          firebase: fbObj
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+        state.dna.regiao = cfg.region;
+        $("configModal").classList.remove("open");
+        await initFirebase(cfg.firebase);
+        await fetchBatch(cfg);
+      } catch (err) {
+        alert("Verifique se o bloco firebaseConfig foi colado corretamente.");
+      }
+    });
+
+    (async () => {
+      const saved = getKeys();
+      if (!saved) {
+        $("configModal").classList.add("open");
+        return;
+      }
+      state.dna.regiao = saved.region || "interior-minas-gerais";
+      await initFirebase(saved.firebase);
+      await fetchBatch(saved);
+    })();
+  </script>
+</body>
+</html>
