@@ -716,29 +716,30 @@
       "outras", "mesmo", "mesma", "cada", "todo", "toda", "todos", "todas"
     ]);
 
+    // Regras conservadoras: evita rótulos amplos por palavras soltas
     const ATTRIBUTE_RULES = {
       epoca: {
-        futuro: ["futuro", "futurista", "cyber", "android", "robo", "robos", "ia ", "inteligencia artificial", "pos-apocal", "distop", "espaco", "espacial", "galaxia", "planeta", "alien", "orbita", "nave"],
-        passado_historico: ["seculo", "medieval", "imperio", "guerra mundial", "antigo", "vitorian", "renasc", "reino", "coroa", "colonial", "histor", "batalha medieval", "feudal"],
-        anos_80_90: ["anos 80", "anos 90", "80s", "90s", "fita cassete", "fliperama", "arcade", "nostalg", "decada de 80", "decada de 90"],
-        contemporaneo: ["hoje", "atual", "cidade", "metropole", "escritorio", "apartamento", "rua", "jovem", "universidad", "empresa", "bairro"]
+        futuro: ["futurista", "cyberpunk", "andróide", "androide", "robôs", "robos", "pós-apocalíptico", "pos-apocaliptico", "distopia", "distópico", "nave espacial", "estação espacial", "galáxia", "galaxia", "extraterrestre"],
+        passado_historico: ["idade média", "medieval", "império", "imperio", "segunda guerra", "primeira guerra", "vitoriano", "renascimento", "reino medieval", "feudal", "império romano", "imperio romano"],
+        anos_80_90: ["anos 80", "anos 90", "década de 80", "decada de 80", "década de 90", "decada de 90", "fita cassete", "fliperama"],
+        contemporaneo: ["nos dias de hoje", "vida moderna", "cidade grande", "escritório", "escritorio", "universitário", "universitario", "empresa"]
       },
       clima_visual: {
-        vibrante_neon: ["neon", "noturno", "luzes", "eletric", "subterraneo", "clube", "rave", "balada", "colorido"],
-        solar_leve: ["sol", "praia", "verao", "ensolarad", "ilha", "costa", "ferias", "leve", "luminos", "campestre"],
-        sombrio_tenso: ["escuro", "sombri", "sombra", "nevoa", "chuv", "ocult", "misterio", "crime", "sangu", "ameaca", "perigo", "noite"],
-        sobrio_realista: ["realista", "cru", "cotidian", "simples", "direto", "document", "bastidor", "verdade", "rotina"]
+        vibrante_neon: ["submundo noturno", "luzes de neon", "balada", "clube noturno", "eletrônico"],
+        solar_leve: ["praia paradisíaca", "praia paradisiaca", "verão ensolarado", "verao ensolarado", "ilha tropical", "ensolarado", "alto-astral"],
+        sombrio_tenso: ["sombrio", "nevoeiro", "sobrenatural", "assombrado", "assassino em série", "assassino em serie", "crime organizado", "máfia", "mafia"],
+        sobrio_realista: ["realista", "documentário", "documentario", "fatos reais", "história real", "historia real", "cotidiano"]
       },
       som_ritmo: {
-        ritmo_rapido: ["acao", "adrenalina", "perseguicao", "luta", "missao", "explos", "fuga", "veloz", "rapido", "tiroteio", "resgate", "corrida"],
-        ritmo_lento: ["lento", "arrastad", "contemplat", "silencio", "pausad", "reflexiv", "demorado", "longo", "melancol", "solidao"],
-        comedia_leve: ["comedia", "humor", "engracad", "ironia", "sarcasmo", "piada", "divertid", "trapalha", "gargalh"],
-        tensao_suspense: ["suspense", "investig", "segredo", "conspir", "caca", "sobreviv", "enigma", "armadilha", "chantagem"]
+        ritmo_rapido: ["alta voltagem", "perseguição", "perseguicao", "tiroteio", "resgate", "fuga", "adrenalina"],
+        ritmo_lento: ["contemplativo", "ritmo lento", "silêncio", "silencio", "melancólico", "melancolico", "solitário", "solitario"],
+        comedia_leve: ["comédia", "comedia", "humor", "engraçado", "engracado", "satírico", "satirico", "divertido"],
+        tensao_suspense: ["suspense", "investigação", "investigacao", "conspiração", "conspiracao", "enigma", "mistério", "misterio"]
       },
       producao: {
-        efeito_pratico: ["duble", "pratico", "maquiagem", "protese", "fisic", "carro", "moto", "stunt", "ao vivo", "artesanal"],
-        efeito_digital: ["magia", "feitico", "dragao", "monstro", "super", "heroi", "vilao", "cgi", "efeitos especiais", "animacao", "criatura"],
-        drama_personagens: ["familia", "relacionamento", "casamento", "irmos", "pai", "mae", "filho", "filha", "identidade", "escolha"]
+        efeito_pratico: ["dublê", "duble", "efeitos práticos", "efeitos praticos", "artesanal"],
+        efeito_digital: ["magia", "feitiço", "feitico", "dragão", "dragao", "super-herói", "super-heroi", "animação", "animacao"],
+        drama_personagens: ["relacionamento", "casamento", "irmãos", "irmaos", "família", "familia", "identidade"]
       }
     };
 
@@ -822,7 +823,12 @@
 
       for (const [col, buckets] of Object.entries(ATTRIBUTE_RULES)) {
         for (const [tag, keywords] of Object.entries(buckets)) {
-          if (keywords.some(k => texto.includes(k))) {
+          const hit = keywords.some(k => texto.includes(normalizePlain(k)));
+          if (hit) {
+            // Evita marcar "futuro" em obras sem ficção científica ou fantasia
+            if (col === "epoca" && tag === "futuro" && !genres.some(g => [878, 10765, 14].includes(g))) continue;
+            // Evita marcar "passado_historico" em obras que não são história/guerra/época
+            if (col === "epoca" && tag === "passado_historico" && !genres.some(g => [36, 10752, 14, 37].includes(g))) continue;
             row[col].push(tag);
           }
         }
@@ -831,7 +837,7 @@
       if (genres.some(g => [28, 12, 10759].includes(g)) && !row.som_ritmo.includes("ritmo_rapido")) {
         row.som_ritmo.push("ritmo_rapido");
       }
-      if (genres.some(g => [35, 10751].includes(g)) && !row.som_ritmo.includes("comedia_leve")) {
+      if (genres.some(g => [35].includes(g)) && !row.som_ritmo.includes("comedia_leve")) {
         row.som_ritmo.push("comedia_leve");
       }
       if (genres.some(g => [53, 9648].includes(g)) && !row.som_ritmo.includes("tensao_suspense")) {
@@ -840,20 +846,19 @@
       if (genres.includes(16) && !row.producao.includes("efeito_digital")) {
         row.producao.push("efeito_digital");
       }
-      if (genres.includes(18) && !row.producao.includes("drama_personagens")) {
-        row.producao.push("drama_personagens");
-      }
-      if (genres.some(g => [878, 14, 10765].includes(g)) && row.epoca.length === 0) {
-        row.epoca.push(genres.includes(878) ? "futuro" : "passado_historico");
-      }
       if (genres.includes(36) && !row.epoca.includes("passado_historico")) {
         row.epoca.push("passado_historico");
       }
-      if (releaseYear >= 1980 && releaseYear <= 1999 && !row.epoca.includes("anos_80_90") && row.epoca.length === 0) {
-        row.epoca.push("anos_80_90");
+      if (genres.includes(878) && row.epoca.length === 0) {
+        row.epoca.push("futuro");
       }
       if (genres.some(g => [27, 80].includes(g)) && !row.clima_visual.includes("sombrio_tenso")) {
         row.clima_visual.push("sombrio_tenso");
+      }
+
+      // Limita a no máximo 1 tag por coluna para evitar excesso de rótulos
+      for (const col of Object.keys(ATTRIBUTE_RULES)) {
+        row[col] = row[col].slice(0, 1);
       }
 
       return row;
@@ -899,30 +904,31 @@
 
       state.fixedWorks.forEach(fw => {
         if (fw.consumeMode === "abandonada") return;
-        const ratingWeight = Math.max(0.2, (Number(fw.rating) || 7) / 10);
-        const rewatchBoost = fw.points?.includes("reassistivel") ? 1.15 : 1.0;
+        const ratingWeight = Math.max(0.15, (Number(fw.rating) || 7) / 10);
+        const rewatchBoost = fw.points?.includes("reassistivel") ? 1.08 : 1.0;
         let sim = 0;
 
-        if (fw.media_type === mType) sim += 0.35;
+        if (fw.media_type === mType) sim += 0.2;
         const fwGenres = fw.generos || [];
         if (fwGenres.length > 0 && genres.size > 0) {
           const overlapG = fwGenres.filter(g => genres.has(g)).length;
-          sim += (overlapG / Math.max(1, fwGenres.length)) * 0.9;
+          sim += (overlapG / Math.max(1, fwGenres.length)) * 0.7;
         }
         const fwTags = fw.atributos_tabela || [];
         if (fwTags.length > 0 && tags.size > 0) {
           const overlapT = fwTags.filter(t => tags.has(t)).length;
-          sim += (overlapT / Math.max(1, fwTags.length)) * 1.1;
+          sim += (overlapT / Math.max(1, fwTags.length)) * 0.65;
         }
 
-        if (sim >= 0.75) {
-          rawBonus += sim * ratingWeight * rewatchBoost * 2.2;
+        if (sim >= 0.85) {
+          rawBonus += sim * ratingWeight * rewatchBoost * 1.1;
           if (matchedTitles.length < 2) matchedTitles.push(fw.titulo);
         }
       });
 
+      // Teto moderado para evitar que dezenas de fixas empurrem tudo para o topo
       return {
-        bonus: Math.min(10, rawBonus),
+        bonus: Math.min(5.5, rawBonus),
         matchedTitles
       };
     }
@@ -934,7 +940,7 @@
         if (!clean || clean.length < 3) return;
         state.forumFrictionTerms.add(clean);
         tokenizeText(clean).forEach(tok => {
-          state.learnedNegTerms[tok] = (state.learnedNegTerms[tok] || 0) + 1.4;
+          state.learnedNegTerms[tok] = (state.learnedNegTerms[tok] || 0) + 1.2;
         });
       });
     }
@@ -945,18 +951,18 @@
       const isBrRegion = reg.includes("minas") || reg.includes("brasil") || reg === "br";
       let delta = 0;
       if (isBrRegion) {
-        if (item.original_language === "pt") delta += 4;
-        if (Array.isArray(item.origin_country) && item.origin_country.includes("BR")) delta += 3;
+        if (item.original_language === "pt") delta += 3;
+        if (Array.isArray(item.origin_country) && item.origin_country.includes("BR")) delta += 2;
       }
-      return Math.max(-6, Math.min(6, delta));
+      return Math.max(-4, Math.min(4, delta));
     }
 
     function getHistoryScaleFactor() {
       const totalVotes = Object.values(state.genreRejectionCount).reduce((acc, v) => acc + v, 0)
-        + Math.abs(state.mediaAffinities.movie || 0) * 0.25
-        + Math.abs(state.mediaAffinities.tv || 0) * 0.25
-        + state.fixedWorks.length * 0.8;
-      return 1 / (1 + Math.max(0, totalVotes - 8) * 0.035);
+        + Math.abs(state.mediaAffinities.movie || 0) * 0.2
+        + Math.abs(state.mediaAffinities.tv || 0) * 0.2
+        + state.fixedWorks.length * 0.6;
+      return 1 / (1 + Math.max(0, totalVotes - 6) * 0.045);
     }
 
     function loadAiCooldown() {
@@ -1140,7 +1146,7 @@
             state.fixedWorks = data.vetor_local.fixedWorks;
           }
           if (data.vetor_local.learnedPosTerms) state.learnedPosTerms = { ...data.vetor_local.learnedPosTerms };
-          if (data.vetor_local.learnedNegTerms) state.learnedNegTerms = { ...data.vetor_local.learnedNegTerms, ...state.learnedNegTerms };
+          if (data.vetor_local.learnedNegTerms) state.learnedNegTerms = { ...data.vetor_local.learnedNegTerms, ...data.vetor_local.learnedNegTerms };
           if (Array.isArray(data.vetor_local.blockedIds)) {
             data.vetor_local.blockedIds.forEach(id => state.blockedIds.add(id));
           }
@@ -1260,7 +1266,7 @@
     }
 
     function scoreCandidate(item, indexOffset = 0) {
-      let score = 58;
+      let score = 50;
       const reasons = [];
       const scale = getHistoryScaleFactor();
       const tableRow = extractTableRow(item);
@@ -1269,16 +1275,16 @@
       item._tableTags = activeTags;
 
       const rating = Number(item.vote_average) || 0;
-      const ratingAdj = Math.min(15, Math.max(-10, (rating - 6.3) * 5.2));
+      const ratingAdj = Math.min(11, Math.max(-10, (rating - 6.6) * 4.2));
       score += ratingAdj;
-      if (rating >= 7.3) reasons.push(`nota ${rating.toFixed(1)}`);
+      if (rating >= 7.5) reasons.push(`nota ${rating.toFixed(1)}`);
 
       const mType = item.media_type === "tv" ? "tv" : "movie";
       const mediaDelta = state.mediaAffinities[mType] || 0;
-      const mediaAdj = Math.max(-14, Math.min(14, mediaDelta * 0.55 * scale));
+      const mediaAdj = Math.max(-10, Math.min(7.5, mediaDelta * 0.25 * scale));
       score += mediaAdj;
       if (mediaAdj >= 3.5) reasons.push(mType === "tv" ? "séries em alta" : "filmes em alta");
-      if (mediaAdj <= -4.5) reasons.push(mType === "tv" ? "cautela com séries" : "cautela com filmes");
+      if (mediaAdj <= -4.0) reasons.push(mType === "tv" ? "cautela com séries" : "cautela com filmes");
 
       const genres = item.genre_ids || [];
       let normalizedGenreSum = 0;
@@ -1289,14 +1295,14 @@
       genres.forEach(gId => {
         const gScore = state.genreAffinities[gId] || 0;
         normalizedGenreSum += gScore / gCount;
-        if (gScore >= 3 && GENRE_NAMES[gId]) matchedPosGenres.push(GENRE_NAMES[gId]);
+        if (gScore >= 4 && GENRE_NAMES[gId]) matchedPosGenres.push(GENRE_NAMES[gId]);
         const rejCount = state.genreRejectionCount[gId] || 0;
         if (rejCount >= 3 && gScore < 0) {
           rejectionPenalty += Math.min(10, (rejCount - 2) * 2.0 * scale);
         }
       });
 
-      const genreAdj = Math.max(-14, Math.min(16, normalizedGenreSum * 1.35 * scale));
+      const genreAdj = Math.max(-12, Math.min(10.5, normalizedGenreSum * 0.75 * scale));
       score += genreAdj - rejectionPenalty;
       if (matchedPosGenres.length > 0) {
         reasons.push(matchedPosGenres.slice(0, 2).join(", "));
@@ -1309,15 +1315,15 @@
         const tVal = state.attributeAffinities[tag] || 0;
         const tRej = state.attributeRejections[tag] || 0;
         if (tVal > 0) {
-          tableWeightedSum += Math.min(8, tVal * 0.65);
-          if (tVal >= 2.2) crossPosTags.push(formatReadableTag(tag));
+          tableWeightedSum += Math.min(4.5, tVal * 0.35);
+          if (tVal >= 3.0) crossPosTags.push(formatReadableTag(tag));
         } else if (tVal < 0 || tRej >= 2) {
           const rejPenalty = Math.max(0, tRej - 1) * 2.2 + Math.abs(Math.min(0, tVal)) * 0.85;
           tableWeightedSum -= Math.min(10, rejPenalty);
           if (tVal <= -2.2 || tRej >= 2) crossNegTags.push(formatReadableTag(tag));
         }
       });
-      const tableAdj = Math.max(-14, Math.min(15, (tableWeightedSum / Math.max(1, Math.min(3, activeTags.length))) * 1.9 * scale));
+      const tableAdj = Math.max(-12, Math.min(7.5, (tableWeightedSum / Math.max(1, Math.min(2, activeTags.length))) * 1.2 * scale));
       score += tableAdj;
       if (crossPosTags.length > 0) {
         reasons.push(`tabela: ${crossPosTags.slice(0, 2).join(" + ")}`);
@@ -1325,7 +1331,7 @@
 
       const fixedRef = computeFixedReferenceBonus(item);
       score += fixedRef.bonus;
-      if (fixedRef.bonus >= 2.5 && fixedRef.matchedTitles.length > 0) {
+      if (fixedRef.bonus >= 2.0 && fixedRef.matchedTitles.length > 0) {
         reasons.push(`ref. fixa: ${fixedRef.matchedTitles[0]}`);
       }
 
@@ -1335,24 +1341,24 @@
 
       let lexicalBoost = 0;
       itemTokens.forEach(tok => {
-        if (state.learnedPosTerms[tok]) lexicalBoost += Math.min(3.0, state.learnedPosTerms[tok] * 0.4);
+        if (state.learnedPosTerms[tok]) lexicalBoost += Math.min(2.0, state.learnedPosTerms[tok] * 0.25);
         if (state.learnedNegTerms[tok]) lexicalBoost -= Math.min(4.0, state.learnedNegTerms[tok] * 0.45);
       });
-      score += Math.max(-10, Math.min(10, lexicalBoost));
+      score += Math.max(-9, Math.min(6, lexicalBoost));
 
       const locDelta = computeLocationWeight(item);
       score += locDelta;
-      if (locDelta >= 4) reasons.push("sintonia local");
+      if (locDelta >= 3) reasons.push("sintonia local");
 
       let vibeAdj = 0;
       if (state.vibe === "impacto") {
-        if (genres.some(g => [28, 12, 878, 10759, 10765].includes(g))) vibeAdj += 9;
-        if (activeTags.includes("ritmo:ritmo_rapido") || activeTags.includes("epoca:futuro")) vibeAdj += 5;
+        if (genres.some(g => [28, 12, 878, 10759, 10765].includes(g))) vibeAdj += 7;
+        if (activeTags.includes("ritmo:ritmo_rapido") || activeTags.includes("epoca:futuro")) vibeAdj += 4;
       } else if (state.vibe === "leve") {
-        if (genres.some(g => [35, 16, 10751].includes(g))) vibeAdj += 10;
-        if (activeTags.includes("ritmo:comedia_leve") || activeTags.includes("clima:solar_leve")) vibeAdj += 5;
+        if (genres.some(g => [35, 16, 10751].includes(g))) vibeAdj += 8;
+        if (activeTags.includes("ritmo:comedia_leve") || activeTags.includes("clima:solar_leve")) vibeAdj += 4;
       } else if (state.vibe === "descoberta") {
-        if (rating >= 7.0 && !genres.includes(28)) vibeAdj += 7;
+        if (rating >= 7.0 && !genres.includes(28)) vibeAdj += 5;
         item._isDiscovery = true;
       }
       score += vibeAdj;
@@ -1363,8 +1369,13 @@
       const negPenalty = Math.min(24, negHits * negWeight + (crossNegTags.length > 0 ? 4.5 : 0));
       score -= negPenalty;
 
-      const deterministicTieBreaker = ((indexOffset % 3) - 1) * 0.4;
-      const clamped = Math.max(15, Math.min(99, Math.round(score + deterministicTieBreaker)));
+      const tieBreaker = (((Number(item.id) || indexOffset) % 7) - 3) * 0.65;
+      let rawFinal = score + tieBreaker;
+      // Compressão suave acima de 80 para evitar acúmulo no teto de 99%
+      if (rawFinal > 80) {
+        rawFinal = 80 + (rawFinal - 80) * 0.52;
+      }
+      const clamped = Math.max(15, Math.min(97, Math.round(rawFinal)));
       item._matchPct = clamped;
       item._scoreBreakdown = {
         reasons,
@@ -1407,8 +1418,8 @@
     }
 
     function buildSmartLocalInsight(item) {
-      const tags = (item._tableTags || []).map(formatReadableTag).slice(0, 3);
-      const tagStr = tags.length > 0 ? tags.join(" • ") : "Mix geral";
+      const tags = (item._tableTags || []).map(formatReadableTag).slice(0, 2);
+      const tagStr = tags.length > 0 ? tags.join(" • ") : "Sem tag forte";
 
       const breakdown = item._scoreBreakdown || { reasons: [], vibeAdj: 0, hasNegativeFriction: false };
       const vibeNote = state.vibe !== "auto" && breakdown.vibeAdj > 0
@@ -1632,15 +1643,16 @@
         ? `Perfil do usuário: ${state.dna.resumo_contrastivo}`
         : `Usuário em ${state.dna.regiao} que valoriza ritmo vivo, evita enrolação ou premissas lentas e reage forte a tom e execução.`;
 
-      const prompt = `Pesquise em fóruns e críticas como o público reagiu a "${title}" (${year}, ${tipo}) no contexto da vibe "${state.vibeLabel}". ${dnaHint}
+      const prompt = `Avalie o ritmo, tom e reação do público de fóruns/crítica para "${title}" (${year}, ${tipo}) na vibe "${state.vibeLabel}". ${dnaHint}
+NÃO faça resumo da sinopse/enredo.
 Responda APENAS em JSON válido neste formato exato:
 {
-  "insight": "1 frase curta sobre ritmo, reação real do público em fóruns e eventual ponto de atenção",
+  "insight": "1 frase curta sobre ritmo, tom e reação real do público (ou atrito comum)",
   "sinais_rejeicao": ["motivo_curto_1", "motivo_curto_2"],
   "alerta_grave": false
 }
 Regras:
-- "sinais_rejeicao": até 2 palavras/expressões curtas que costumam fazer o público rejeitar ou abandonar a obra (ex: "ritmo lento", "final apressado", "enrolação", ou [] se não houver atrito relevante).
+- "sinais_rejeicao": até 2 expressões curtas que costumam gerar rejeição ou abandono (ex: "ritmo lento", "final apressado", "enrolação", ou [] se não houver atrito relevante).
 - "alerta_grave": true APENAS se houver caso jurídico hediondo de grande repercussão nacional/internacional envolvendo protagonista/diretor principal.`;
 
       try {
@@ -1821,16 +1833,16 @@ Regras:
 
     function applyFixedWorkSignal(fw, sign = 1) {
       const mType = fw.media_type === "tv" ? "tv" : "movie";
-      const ratingFactor = Math.max(0.3, (Number(fw.rating) || 8) / 10);
-      const consumeAdj = fw.consumeMode === "abandonada" ? -2.0 : (fw.consumeMode === "maratona" ? 1.2 : 0.6);
-      const delta = sign * (2.4 * ratingFactor + consumeAdj);
+      const ratingFactor = Math.max(0.25, (Number(fw.rating) || 8) / 10);
+      const consumeAdj = fw.consumeMode === "abandonada" ? -2.0 : (fw.consumeMode === "maratona" ? 0.9 : 0.4);
+      const delta = sign * (1.5 * ratingFactor + consumeAdj);
 
-      state.mediaAffinities[mType] = (state.mediaAffinities[mType] || 0) + delta * 0.65;
+      state.mediaAffinities[mType] = (state.mediaAffinities[mType] || 0) + delta * 0.45;
       (fw.generos || []).forEach(gId => {
-        state.genreAffinities[gId] = (state.genreAffinities[gId] || 0) + delta * 0.8;
+        state.genreAffinities[gId] = (state.genreAffinities[gId] || 0) + delta * 0.6;
       });
       (fw.atributos_tabela || []).forEach(tag => {
-        state.attributeAffinities[tag] = (state.attributeAffinities[tag] || 0) + delta * 0.85;
+        state.attributeAffinities[tag] = (state.attributeAffinities[tag] || 0) + delta * 0.65;
       });
     }
 
