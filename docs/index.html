@@ -52,7 +52,6 @@
       cursor: pointer;
     }
 
-    /* Faixa Discreta de Vibe do Momento */
     .vibe-bar {
       width: 100%;
       max-width: 450px;
@@ -83,7 +82,6 @@
       font-weight: 600;
     }
 
-    /* Cartão Principal */
     .card-wrap {
       width: 100%;
       max-width: 450px;
@@ -102,7 +100,6 @@
       position: relative;
     }
 
-    /* Área de Mídia (Pôster + Trailer Automático) */
     .media-box {
       position: relative;
       height: 282px;
@@ -191,7 +188,6 @@
     .title { font-size: 1.18rem; font-weight: 800; line-height: 1.2; margin-bottom: 3px; }
     .meta { font-size: 0.76rem; color: var(--muted); margin-bottom: 6px; }
 
-    /* Onde Assistir (BR) */
     .watch-bar {
       display: flex;
       flex-wrap: wrap;
@@ -216,7 +212,6 @@
       font-weight: 500;
     }
 
-    /* Radar IA / Motor Local */
     .ai-box {
       background: var(--surface);
       border-left: 3px solid rgba(99, 102, 241, 0.8);
@@ -243,7 +238,6 @@
       color: #a7f3d0;
     }
 
-    /* Controles de Série (Apenas quando for Série) */
     .series-box {
       background: rgba(12, 15, 22, 0.75);
       border: 1px solid var(--border-subtle);
@@ -284,7 +278,6 @@
       font-weight: 600;
     }
 
-    /* 4 Botões de Decisão */
     .actions {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -315,7 +308,6 @@
     .btn-up   { background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.7); color: #bae6fd; }
     .btn-right{ background: rgba(16, 185, 129, 0.20); border: 1px solid rgba(16, 185, 129, 0.7); color: #a7f3d0; }
 
-    /* Modais */
     .modal {
       position: fixed;
       inset: 0;
@@ -410,7 +402,6 @@
     </div>
   </header>
 
-  <!-- Vibe do Momento (Contexto Dinâmico) -->
   <div class="vibe-bar" id="vibeBar">
     <button class="vibe-chip active" data-vibe="auto" data-label="Auto">⚡ Auto</button>
     <button class="vibe-chip" data-vibe="impacto" data-label="Impacto">🔥 Impacto</button>
@@ -418,7 +409,6 @@
     <button class="vibe-chip" data-vibe="descoberta" data-label="Descoberta">🧭 Descoberta</button>
   </div>
 
-  <!-- Cartão Principal -->
   <div class="card-wrap">
     <div class="card" id="swipeCard">
       <div class="media-box" id="mediaBox">
@@ -448,7 +438,6 @@
           Configure suas chaves no botão <strong>⚙️ Chaves</strong> no canto superior para ativar o motor híbrido.
         </div>
 
-        <!-- Controle de Volume / Temporada e Consumo (Aparece em Séries) -->
         <div class="series-box" id="seriesControls" style="display:none;">
           <div class="series-row">
             <span>Volume / Temporada: <strong id="seasonLabel">T1</strong></span>
@@ -463,7 +452,6 @@
           </div>
         </div>
 
-        <!-- 4 Botões de Decisão -->
         <div class="actions" id="actionBar">
           <button class="act-btn btn-down" data-gesture="baixo">
             <span>👎 Baixo</span>
@@ -487,7 +475,6 @@
     <div class="status-line" id="statusLine">Toque nos botões para decidir • Nuvem: aguardando</div>
   </div>
 
-  <!-- Modal de Registro Rápido (Obras já vistas / maratonadas) -->
   <div class="modal" id="quickLogModal">
     <div class="modal-card">
       <div class="modal-header">
@@ -526,7 +513,6 @@
     </div>
   </div>
 
-  <!-- Modal de Configuração (Salvo apenas no seu celular) -->
   <div class="modal" id="configModal">
     <div class="modal-card">
       <div class="modal-header">
@@ -566,9 +552,11 @@
 
     const STORAGE_KEY = "cineradar_keys_v1";
     const MEMORY_KEY = "cineradar_seen_v2";
+    const PROVIDERS_KEY = "cineradar_providers_v1";
     const QUOTA_KEY = "cineradar_ai_cooldown_v1";
     const GEMINI_MODEL = "gemini-2.5-flash-lite";
     const SNOOZE_MS = 4 * 24 * 60 * 60 * 1000;
+    const PROVIDER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
     const GENRE_NAMES = {
       28: "Ação", 12: "Aventura", 16: "Animação", 35: "Comédia", 80: "Crime",
       99: "Documentário", 18: "Drama", 10751: "Família", 14: "Fantasia",
@@ -611,6 +599,7 @@
       mediaAffinities: { movie: 0, tv: 0 },
       learnedPosTerms: {},
       learnedNegTerms: {},
+      forumFrictionTerms: new Set(),
       dna: {
         regiao: "interior-minas-gerais",
         resumo_contrastivo: "",
@@ -622,6 +611,15 @@
 
     const $ = (id) => document.getElementById(id);
 
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     function tokenizeText(str) {
       return String(str || "")
         .toLowerCase()
@@ -630,6 +628,30 @@
         .replace(/[^a-z0-9\s-]/g, " ")
         .split(/[\s-]+/)
         .filter(w => w.length >= 4 && !STOPWORDS.has(w));
+    }
+
+    function absorbForumFrictionSignals(signals) {
+      if (!Array.isArray(signals)) return;
+      signals.forEach(raw => {
+        const clean = String(raw || "").trim().toLowerCase();
+        if (!clean) return;
+        state.forumFrictionTerms.add(clean);
+        tokenizeText(clean).forEach(tok => {
+          state.learnedNegTerms[tok] = (state.learnedNegTerms[tok] || 0) + 1.5;
+        });
+      });
+    }
+
+    function computeLocationWeight(item) {
+      const reg = String(state.dna.regiao || "").toLowerCase();
+      if (!reg) return 0;
+      const isBrRegion = reg.includes("minas") || reg.includes("brasil") || reg.includes("br");
+      let delta = 0;
+      if (isBrRegion) {
+        if (item.original_language === "pt") delta += 5;
+        if (Array.isArray(item.origin_country) && item.origin_country.includes("BR")) delta += 4;
+      }
+      return Math.max(-8, Math.min(8, delta));
     }
 
     function loadAiCooldown() {
@@ -653,6 +675,29 @@
         try { localStorage.removeItem(QUOTA_KEY); } catch {}
       }
       return state.aiCooldownUntil === 0;
+    }
+
+    function loadProvidersCache() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(PROVIDERS_KEY)) || {};
+        const now = Date.now();
+        const valid = {};
+        Object.entries(raw).forEach(([k, entry]) => {
+          if (entry && entry.expiresAt > now && entry.data) {
+            valid[k] = entry;
+          }
+        });
+        state.providersCache = valid;
+        localStorage.setItem(PROVIDERS_KEY, JSON.stringify(valid));
+      } catch {
+        state.providersCache = {};
+      }
+    }
+
+    function saveProvidersCache() {
+      try {
+        localStorage.setItem(PROVIDERS_KEY, JSON.stringify(state.providersCache));
+      } catch {}
     }
 
     function releaseControls() {
@@ -713,27 +758,58 @@
     }
 
     function parseFirebaseConfig(raw) {
-      const cleaned = raw
-        .replace(/const\s+firebaseConfig\s*=\s*/g, "")
-        .replace(/;+\s*$/g, "")
-        .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
-      return JSON.parse(cleaned);
+      try {
+        return JSON.parse(raw);
+      } catch {
+        const cleaned = raw
+          .replace(/const\s+firebaseConfig\s*=\s*/g, "")
+          .replace(/;+\s*$/g, "")
+          .replace(/(^|[{,\s])([a-zA-Z0-9_]+)\s*:/gm, '$1"$2":');
+        return JSON.parse(cleaned);
+      }
+    }
+
+    async function persistConsolidatedVector() {
+      if (!db) return;
+      try {
+        await setDoc(doc(db, "perfil_dna", "usuario_principal"), {
+          vetor_local: {
+            mediaAffinities: state.mediaAffinities,
+            genreAffinities: state.genreAffinities,
+            genreRejectionCount: state.genreRejectionCount,
+            atualizado_em: new Date().toISOString()
+          }
+        }, { merge: true });
+      } catch {}
     }
 
     async function initFirebase(cfgObj) {
+      loadLocalMemory();
       const app = initializeApp(cfgObj);
       db = getFirestore(app);
-      $("statusLine").textContent = `Nuvem ativa: ${cfgObj.projectId}`;
-      await loadOrCreateDNA();
-      await syncHistorySignals();
+      $("statusLine").textContent = `Nuvem ativa: ${escapeHtml(cfgObj.projectId)}`;
+      const hasConsolidated = await loadOrCreateDNA();
+      if (!hasConsolidated) {
+        await syncHistorySignals();
+      }
     }
 
     async function loadOrCreateDNA() {
-      if (!db) return;
+      if (!db) return false;
       const ref = doc(db, "perfil_dna", "usuario_principal");
       const snap = await getDoc(ref);
       if (snap.exists()) {
-        state.dna = { ...state.dna, ...snap.data() };
+        const data = snap.data();
+        state.dna = { ...state.dna, ...data };
+        if (Array.isArray(data.padroes_negativos) && data.padroes_negativos.length > 0) {
+          absorbForumFrictionSignals(data.padroes_negativos);
+        }
+        if (data.vetor_local) {
+          if (data.vetor_local.mediaAffinities) state.mediaAffinities = { ...state.mediaAffinities, ...data.vetor_local.mediaAffinities };
+          if (data.vetor_local.genreAffinities) state.genreAffinities = { ...data.vetor_local.genreAffinities };
+          if (data.vetor_local.genreRejectionCount) state.genreRejectionCount = { ...data.vetor_local.genreRejectionCount };
+          return true;
+        }
       } else {
         await setDoc(ref, {
           regiao: state.dna.regiao,
@@ -745,12 +821,13 @@
           criado_em: new Date().toISOString()
         });
       }
+      return false;
     }
 
     async function syncHistorySignals() {
       loadLocalMemory();
       if (!db) return;
-      const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(400));
+      const q = query(collection(db, "interacoes"), orderBy("timestamp", "desc"), limit(200));
       const snap = await getDocs(q);
       const mediaScores = { movie: 0, tv: 0 };
       const genreScores = {};
@@ -808,6 +885,7 @@
       state.learnedPosTerms = posTerms;
       state.learnedNegTerms = negTerms;
       saveLocalMemory();
+      await persistConsolidatedVector();
     }
 
     function getNegativeKeywordsFromDNA() {
@@ -818,13 +896,14 @@
       const fromList = Array.isArray(state.dna.padroes_negativos)
         ? state.dna.padroes_negativos.map(s => String(s).toLowerCase().trim()).filter(Boolean)
         : [];
+      const fromForum = Array.from(state.forumFrictionTerms || []);
       const resumo = (state.dna.resumo_contrastivo || "").toLowerCase();
       const extra = [];
       if (resumo.includes("investig")) extra.push("investig");
       if (resumo.includes("lenta") || resumo.includes("lentos")) extra.push("lento", "arrastad");
       if (resumo.includes("premissa longa")) extra.push("longa", "demorado");
       if (resumo.includes("drama")) extra.push("drama");
-      return Array.from(new Set([...defaults, ...fromList, ...extra]));
+      return Array.from(new Set([...defaults, ...fromList, ...fromForum, ...extra]));
     }
 
     function scoreCandidate(item, indexOffset = 0) {
@@ -873,6 +952,10 @@
       });
       score += Math.max(-12, Math.min(12, lexicalBoost));
 
+      const locDelta = computeLocationWeight(item);
+      score += locDelta;
+      if (locDelta >= 4) reasons.push("sintonia local/regional");
+
       const dynamicPos = [
         "ação", "aventura", "ficção", "sci-fi", "futuro", "espaço", "herói",
         "humor", "comédia", "ironia", "dupla", "sobreviv", "missão", "adrenalina"
@@ -895,7 +978,7 @@
       const negTerms = getNegativeKeywordsFromDNA();
       const negHits = negTerms.filter(k => texto.includes(k)).length;
       const negWeight = state.vibe === "descoberta" ? 2.5 : 4.5;
-      const negPenalty = Math.min(24, negHits * negWeight);
+      const negPenalty = Math.min(26, negHits * negWeight);
       score -= negPenalty;
 
       const varietyJitter = ((indexOffset * 7) % 13) - 6 + (Math.random() * 10 - 5);
@@ -959,7 +1042,7 @@
         ? `Destaque local: ${breakdown.reasons.slice(0, 2).join(" + ")}.`
         : `Selecionado pelo equilíbrio entre nota e variedade.`;
       const frictionNote = breakdown.hasNegativeFriction
-        ? " Atenção: contém sinais que costumam gerar cautela no seu histórico."
+        ? " Risco de rejeição: contém sinais que costumam gerar queda de interesse no seu perfil."
         : "";
 
       const sinopse = (item.overview || "").trim();
@@ -976,6 +1059,14 @@
         .slice(0, 3)
         .map(([gId]) => gId);
       return heavilyRejected.length > 0 ? `&without_genres=${heavilyRejected.join(",")}` : "";
+    }
+
+    function reRankRemainingQueueFromCurrent() {
+      const head = state.queue.slice(0, state.currentIndex + 1);
+      const tail = state.queue.slice(state.currentIndex + 1).filter(isItemAvailable);
+      tail.forEach((cand, idx) => scoreCandidate(cand, idx));
+      tail.sort((a, b) => b._matchPct - a._matchPct);
+      state.queue = [...head, ...tail];
     }
 
     async function fetchBatch(keys, { append = false } = {}) {
@@ -1044,9 +1135,10 @@
       const bar = $("watchBar");
       bar.innerHTML = `<span class="watch-pill muted">📡 Verificando onde assistir (BR)...</span>`;
       const cacheKey = `${item.media_type || "movie"}_${item.id}`;
+      const cachedEntry = state.providersCache[cacheKey];
 
-      if (state.providersCache[cacheKey]) {
-        renderWatchBar(state.providersCache[cacheKey]);
+      if (cachedEntry && cachedEntry.expiresAt > Date.now() && cachedEntry.data) {
+        renderWatchBar(cachedEntry.data);
         return;
       }
 
@@ -1064,7 +1156,11 @@
         const rent = (br.rent || br.buy || []).map(p => p.provider_name);
 
         const info = { flatrate, free, rent };
-        state.providersCache[cacheKey] = info;
+        state.providersCache[cacheKey] = {
+          data: info,
+          expiresAt: Date.now() + PROVIDER_TTL_MS
+        };
+        saveProvidersCache();
         renderWatchBar(info);
       } catch {
         bar.innerHTML = "";
@@ -1079,12 +1175,12 @@
       }
       const streamList = Array.from(new Set([...(info.flatrate || []), ...(info.free || [])])).slice(0, 3);
       if (streamList.length > 0) {
-        bar.innerHTML = streamList.map(name => `<span class="watch-pill">📺 ${name}</span>`).join("");
+        bar.innerHTML = streamList.map(name => `<span class="watch-pill">📺 ${escapeHtml(name)}</span>`).join("");
         return;
       }
       const rentList = Array.from(new Set(info.rent || [])).slice(0, 2);
       if (rentList.length > 0) {
-        bar.innerHTML = `<span class="watch-pill muted">🎟️ Aluguel/Compra: ${rentList.join(", ")}</span>`;
+        bar.innerHTML = `<span class="watch-pill muted">🎟️ Aluguel/Compra: ${escapeHtml(rentList.join(", "))}</span>`;
         return;
       }
       bar.innerHTML = `<span class="watch-pill muted">📡 Sem streaming BR listado no TMDB</span>`;
@@ -1093,7 +1189,7 @@
     function applyTrailerEmbed(videoKey, withSound) {
       const iframe = $("cardTrailer");
       const muteFlag = withSound ? 0 : 1;
-      iframe.src = `https://www.youtube.com/embed/${videoKey}?autoplay=1&mute=${muteFlag}&playsinline=1&controls=0&rel=0&modestbranding=1`;
+      iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(videoKey)}?autoplay=1&mute=${muteFlag}&playsinline=1&controls=0&rel=0&modestbranding=1`;
     }
 
     async function loadAutoTrailer(item, keys) {
@@ -1139,7 +1235,10 @@
           const cacheRef = doc(db, "cache_foruns", `${item.media_type}_${item.id}`);
           const cached = await getDoc(cacheRef);
           if (cached.exists()) {
-            return { ...cached.data(), source: "cache" };
+            const data = cached.data();
+            absorbForumFrictionSignals(data.sinais_rejeicao);
+            reRankRemainingQueueFromCurrent();
+            return { ...data, source: "cache" };
           }
         } catch {}
       }
@@ -1147,6 +1246,7 @@
       if (!isAiAvailable()) {
         return {
           insight: buildSmartLocalInsight(item),
+          sinais_rejeicao: [],
           alerta_grave: false,
           source: "local"
         };
@@ -1154,15 +1254,18 @@
 
       const dnaHint = state.dna.resumo_contrastivo
         ? `Perfil do usuário: ${state.dna.resumo_contrastivo}`
-        : `Usuário eclético em ${state.dna.regiao} que prefere ritmo dinâmico, impacto, ação/sci-fi/comédias dramáticas e evita ritmo lento ou premissas arrastadas.`;
+        : `Usuário em ${state.dna.regiao} que valoriza ritmo vivo, evita enrolação ou premissas lentas e reage forte a tom e execução.`;
 
-      const prompt = `Analise rapidamente a obra "${title}" (${year}, ${tipo}) no contexto da vibe "${state.vibeLabel}". ${dnaHint}
+      const prompt = `Pesquise em fóruns e críticas como o público reagiu a "${title}" (${year}, ${tipo}) no contexto da vibe "${state.vibeLabel}". ${dnaHint}
 Responda APENAS em JSON válido neste formato exato:
 {
-  "insight": "1 frase curta sobre ritmo, tom/nuance (ex: ágil, investigativo, denso, contemplativo) e consenso real de fóruns",
+  "insight": "1 frase curta sobre ritmo, reação real do público em fóruns e eventual ponto de atenção",
+  "sinais_rejeicao": ["motivo_curto_1", "motivo_curto_2"],
   "alerta_grave": false
 }
-Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de grande repercussão nacional/internacional envolvendo protagonista/diretor principal (ignore fofocas comuns).`;
+Regras:
+- "sinais_rejeicao": até 2 palavras/expressões curtas que costumam fazer o público rejeitar ou abandonar a obra (ex: "ritmo lento", "final apressado", "enrolação", ou [] se não houver atrito relevante).
+- "alerta_grave": true APENAS se houver caso jurídico hediondo de grande repercussão nacional/internacional envolvendo protagonista/diretor principal.`;
 
       try {
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${keys.gemini}`, {
@@ -1181,6 +1284,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
           }
           return {
             insight: buildSmartLocalInsight(item),
+            sinais_rejeicao: [],
             alerta_grave: false,
             source: "local"
           };
@@ -1190,14 +1294,17 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         const jsonMatch = rawText.match(/\{[\s\S]*\}/);
         const parsed = jsonMatch
           ? JSON.parse(jsonMatch[0])
-          : { insight: buildSmartLocalInsight(item), alerta_grave: false };
+          : { insight: buildSmartLocalInsight(item), sinais_rejeicao: [], alerta_grave: false };
+
+        absorbForumFrictionSignals(parsed.sinais_rejeicao);
+        reRankRemainingQueueFromCurrent();
 
         if (db && jsonMatch) {
           await setDoc(doc(db, "cache_foruns", `${item.media_type}_${item.id}`), parsed);
         }
         return { ...parsed, source: "ai" };
       } catch {
-        return { insight: buildSmartLocalInsight(item), alerta_grave: false, source: "local" };
+        return { insight: buildSmartLocalInsight(item), sinais_rejeicao: [], alerta_grave: false, source: "local" };
       }
     }
 
@@ -1243,7 +1350,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         $("seriesControls").style.display = "none";
       }
 
-      $("cardInsight").innerHTML = "🔍 Analisando ritmo, nuances e perfil...";
+      $("cardInsight").innerHTML = "🔍 Analisando fóruns, atritos e perfil...";
       $("cardProbe").style.display = "none";
 
       loadWatchProviders(item, keys);
@@ -1254,12 +1361,12 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         const tag = aiData.source === "local"
           ? `<span class="engine-tag local">Motor Local</span>`
           : `<span class="engine-tag">IA Web</span>`;
-        $("cardInsight").innerHTML = `<strong>Radar${tag}:</strong> ${aiData.insight}`;
+        $("cardInsight").innerHTML = `<strong>Radar${tag}:</strong> ${escapeHtml(aiData.insight)}`;
         if (aiData.alerta_grave) {
           $("cardProbe").style.display = "inline-block";
         }
       } else {
-        $("cardInsight").innerHTML = `<strong>Radar<span class="engine-tag local">Motor Local</span>:</strong> ${buildSmartLocalInsight(item)}`;
+        $("cardInsight").innerHTML = `<strong>Radar<span class="engine-tag local">Motor Local</span>:</strong> ${escapeHtml(buildSmartLocalInsight(item))}`;
       }
     }
 
@@ -1302,12 +1409,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         state.blockedIds.add(key);
       }
       saveLocalMemory();
-
-      const head = state.queue.slice(0, state.currentIndex + 1);
-      const tail = state.queue.slice(state.currentIndex + 1).filter(isItemAvailable);
-      tail.forEach((cand, idx) => scoreCandidate(cand, idx));
-      tail.sort((a, b) => b._matchPct - a._matchPct);
-      state.queue = [...head, ...tail];
+      reRankRemainingQueueFromCurrent();
 
       return {
         tmdb_id: item.id,
@@ -1357,6 +1459,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       if (db) {
         try {
           await addDoc(collection(db, "interacoes"), payload);
+          await persistConsolidatedVector();
           const tagInfo = gesture === "esquerda" ? "adiana por 4d" : gesture;
           $("statusLine").textContent = `Salvo na nuvem: ${payload.titulo} (${tagInfo})`;
         } catch {
@@ -1404,7 +1507,6 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       return `Leitura local ponderada${retNote}: maior afinidade com ${likedStr}, reduzindo peso para ${avoidedStr}.`;
     }
 
-    /* Registro Rápido de Obras já Vistas / Maratonadas */
     $("btnQuickLog").addEventListener("click", () => {
       state.selectedQuickItem = null;
       $("quickSearchResults").innerHTML = "";
@@ -1420,7 +1522,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       if (!keys?.tmdb || !term) return;
 
       const box = $("quickSearchResults");
-      box.innerHTML = `<div class="search-item">Buscando "${term}" no TMDB...</div>`;
+      box.innerHTML = `<div class="search-item">Buscando "${escapeHtml(term)}" no TMDB...</div>`;
       try {
         const res = await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${keys.tmdb}&language=pt-BR&query=${encodeURIComponent(term)}`).then(r => r.json());
         const items = (res.results || []).filter(x => x.media_type === "movie" || x.media_type === "tv").slice(0, 6);
@@ -1433,7 +1535,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
           const yr = (it.release_date || it.first_air_date || "").slice(0, 4);
           const row = document.createElement("div");
           row.className = "search-item";
-          row.innerHTML = `<span><strong>${it.title || it.name}</strong> (${yr})</span><small>${it.media_type === "tv" ? "Série" : "Filme"}</small>`;
+          row.innerHTML = `<span><strong>${escapeHtml(it.title || it.name)}</strong> (${escapeHtml(yr)})</span><small>${it.media_type === "tv" ? "Série" : "Filme"}</small>`;
           row.addEventListener("click", () => {
             document.querySelectorAll(".search-item").forEach(el => el.classList.remove("selected"));
             row.classList.add("selected");
@@ -1466,6 +1568,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       if (db) {
         try {
           await addDoc(collection(db, "interacoes"), payload);
+          await persistConsolidatedVector();
         } catch {}
       }
 
@@ -1499,7 +1602,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
         $("cardTrailer").src = "";
         $("mediaBox").classList.remove("playing");
         $("btnAudioToggle").style.display = "none";
-        $("cardInsight").innerHTML = `⚡ Ajustando fila para a vibe <strong>${state.vibeLabel}</strong>...`;
+        $("cardInsight").innerHTML = `⚡ Ajustando fila para a vibe <strong>${escapeHtml(state.vibeLabel)}</strong>...`;
 
         const keys = getKeys();
         if (keys) {
@@ -1590,6 +1693,7 @@ Responda APENAS em JSON válido neste formato exato:
         state.dna.resumo_contrastivo = summary;
         if (negPatterns.length > 0) {
           state.dna.padroes_negativos = negPatterns;
+          absorbForumFrictionSignals(negPatterns);
         }
 
         if (db) {
@@ -1600,18 +1704,16 @@ Responda APENAS em JSON válido neste formato exato:
           }, { merge: true });
         }
 
-        const remaining = state.queue.slice(state.currentIndex).filter(isItemAvailable);
-        remaining.forEach((item, idx) => scoreCandidate(item, idx));
-        remaining.sort((a, b) => b._matchPct - a._matchPct);
-        state.queue = [state.queue[state.currentIndex], ...remaining].filter(Boolean);
+        reRankRemainingQueueFromCurrent();
         if (state.queue[state.currentIndex]) {
+          scoreCandidate(state.queue[state.currentIndex], 0);
           $("cardMatch").textContent = `Match ${state.queue[state.currentIndex]._matchPct || 75}%`;
         }
 
         const tag = usedMode === "local"
           ? `<span class="engine-tag local">Calibração Local</span>`
           : `<span class="engine-tag">IA Web</span>`;
-        $("cardInsight").innerHTML = `<strong>DNA Atualizado (${hist.length} obras)${tag}:</strong> ${summary}`;
+        $("cardInsight").innerHTML = `<strong>DNA Atualizado (${hist.length} obras)${tag}:</strong> ${escapeHtml(summary)}`;
       } catch {
         $("cardInsight").innerHTML = `<strong>DNA Atualizado:</strong> Fila reordenada com o histórico local.`;
       }
@@ -1641,6 +1743,7 @@ Responda APENAS em JSON válido neste formato exato:
 
     (async () => {
       loadLocalMemory();
+      loadProvidersCache();
       loadAiCooldown();
       const saved = getKeys();
       if (!saved) {
