@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>CineRadar — Motor de Descoberta</title>
   <style>
     :root {
@@ -19,7 +19,7 @@
       --amber: #f59e0b;
       --red: #ef4444;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
     body {
       background: var(--bg);
       color: var(--text);
@@ -27,7 +27,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 10px 12px 18px;
+      padding: max(10px, env(safe-area-inset-top)) 12px max(18px, env(safe-area-inset-bottom));
       overflow-x: hidden;
     }
 
@@ -48,8 +48,9 @@
       color: var(--text);
       padding: 6px 9px;
       border-radius: 10px;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       cursor: pointer;
+      touch-action: manipulation;
     }
 
     .vibe-bar {
@@ -64,8 +65,8 @@
     .vibe-chip {
       background: rgba(255, 255, 255, 0.025);
       border: 1px solid rgba(255, 255, 255, 0.06);
-      color: rgba(148, 160, 178, 0.82);
-      padding: 6px 5px;
+      color: rgba(148, 160, 178, 0.85);
+      padding: 7px 5px;
       border-radius: 10px;
       font-size: 0.7rem;
       cursor: pointer;
@@ -73,6 +74,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      touch-action: manipulation;
       transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
     }
     .vibe-chip.active {
@@ -96,13 +98,13 @@
       box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
       display: flex;
       flex-direction: column;
-      transition: opacity 0.18s ease;
+      transition: opacity 0.16s ease;
       position: relative;
     }
 
     .media-box {
       position: relative;
-      height: 282px;
+      height: 276px;
       background: #090b10;
       overflow: hidden;
       flex-shrink: 0;
@@ -148,6 +150,7 @@
     .badge {
       background: rgba(11, 13, 18, 0.78);
       backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       padding: 4px 10px;
       border-radius: 999px;
       font-size: 0.72rem;
@@ -171,6 +174,7 @@
       font-size: 0.74rem;
       font-weight: 600;
       cursor: pointer;
+      touch-action: manipulation;
     }
     .audio-toggle.active {
       border-color: rgba(16, 185, 129, 0.65);
@@ -270,6 +274,7 @@
       border-radius: 8px;
       font-size: 0.7rem;
       cursor: pointer;
+      touch-action: manipulation;
     }
     .mode-btn.active {
       background: rgba(99, 102, 241, 0.24);
@@ -290,7 +295,7 @@
     .act-btn {
       border: none;
       border-radius: 14px;
-      padding: 11px 5px;
+      padding: 12px 5px;
       font-weight: 700;
       font-size: 0.75rem;
       cursor: pointer;
@@ -300,6 +305,7 @@
       gap: 2px;
       opacity: 1;
       pointer-events: auto;
+      touch-action: manipulation;
       transition: transform 0.12s, opacity 0.15s;
     }
     .act-btn:active { transform: scale(0.96); }
@@ -318,6 +324,7 @@
       padding: 16px;
       z-index: 50;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
     }
     .modal.open { display: flex; }
     .modal-card {
@@ -327,6 +334,9 @@
       padding: 18px;
       width: 100%;
       max-width: 420px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
     }
     .modal-header {
       display: flex;
@@ -345,7 +355,7 @@
       color: var(--text);
       border-radius: 10px;
       padding: 9px 10px;
-      font-size: 0.82rem;
+      font-size: 0.86rem;
     }
     .save-btn {
       width: 100%;
@@ -357,6 +367,20 @@
       font-weight: 700;
       cursor: pointer;
       margin-top: 6px;
+      touch-action: manipulation;
+    }
+    .secondary-btn {
+      width: 100%;
+      background: var(--surface-solid);
+      color: var(--text);
+      border: 1px solid #2e364a;
+      padding: 9px;
+      border-radius: 11px;
+      font-weight: 600;
+      font-size: 0.78rem;
+      cursor: pointer;
+      margin-top: 6px;
+      touch-action: manipulation;
     }
     .search-results {
       max-height: 190px;
@@ -516,10 +540,10 @@
   <div class="modal" id="configModal">
     <div class="modal-card">
       <div class="modal-header">
-        <h2>Conexões Privadas do Aparelho</h2>
+        <h2>Conexões & Migração de Aparelho</h2>
         <button class="icon-btn" id="btnCloseConfig">✕</button>
       </div>
-      <p>Suas chaves ficam salvas apenas na memória deste navegador e nunca vão para o GitHub.</p>
+      <p>Salve suas chaves e use o backup portátil para migrar rápido para o iPhone novo sem perder nada.</p>
 
       <div class="field">
         <label>Chave API do TMDB (v3)</label>
@@ -538,10 +562,19 @@
 
       <div class="field">
         <label>Objeto firebaseConfig (cole o bloco { ... } do Firebase)</label>
-        <textarea id="inFirebase" rows="5" placeholder='{"apiKey":"...","projectId":"sugestor-filmes-b57de",...}'></textarea>
+        <textarea id="inFirebase" rows="4" placeholder='{"apiKey":"...","projectId":"sugestor-filmes-b57de",...}'></textarea>
       </div>
 
       <button class="save-btn" id="btnSaveConfig">Salvar e Iniciar Motor</button>
+
+      <div class="field" style="margin-top:12px;border-top:1px solid #2e364a;padding-top:10px;">
+        <label>Backup Portátil para Troca de Celular (JSON)</label>
+        <textarea id="inBackupBox" rows="3" placeholder="Toque em 'Gerar Backup' para copiar ou cole aqui um backup salvo para restaurar no aparelho novo..."></textarea>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <button class="secondary-btn" id="btnExportBackup" type="button">📋 Gerar / Copiar</button>
+          <button class="secondary-btn" id="btnImportBackup" type="button">📥 Restaurar Aqui</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -736,7 +769,7 @@
         btn.style.opacity = "0.75";
       });
       if (unlockTimer) clearTimeout(unlockTimer);
-      unlockTimer = setTimeout(releaseControls, 1500);
+      unlockTimer = setTimeout(releaseControls, 1200);
     }
 
     function getKeys() {
@@ -784,11 +817,27 @@
     async function persistConsolidatedVector() {
       if (!db) return;
       try {
+        const compactPosTerms = Object.fromEntries(
+          Object.entries(state.learnedPosTerms).sort((a, b) => b[1] - a[1]).slice(0, 80)
+        );
+        const compactNegTerms = Object.fromEntries(
+          Object.entries(state.learnedNegTerms).sort((a, b) => b[1] - a[1]).slice(0, 80)
+        );
+        const now = Date.now();
+        const activeSnoozed = Object.fromEntries(
+          Object.entries(state.snoozedUntil).filter(([, until]) => until > now)
+        );
+        const recentBlocked = Array.from(state.blockedIds).slice(-600);
+
         await setDoc(doc(db, "perfil_dna", "usuario_principal"), {
           vetor_local: {
             mediaAffinities: state.mediaAffinities,
             genreAffinities: state.genreAffinities,
             genreRejectionCount: state.genreRejectionCount,
+            learnedPosTerms: compactPosTerms,
+            learnedNegTerms: compactNegTerms,
+            blockedIds: recentBlocked,
+            snoozedUntil: activeSnoozed,
             atualizado_em: new Date().toISOString()
           }
         }, { merge: true });
@@ -820,6 +869,15 @@
           if (data.vetor_local.mediaAffinities) state.mediaAffinities = { ...state.mediaAffinities, ...data.vetor_local.mediaAffinities };
           if (data.vetor_local.genreAffinities) state.genreAffinities = { ...data.vetor_local.genreAffinities };
           if (data.vetor_local.genreRejectionCount) state.genreRejectionCount = { ...data.vetor_local.genreRejectionCount };
+          if (data.vetor_local.learnedPosTerms) state.learnedPosTerms = { ...data.vetor_local.learnedPosTerms };
+          if (data.vetor_local.learnedNegTerms) state.learnedNegTerms = { ...data.learnedNegTerms, ...state.learnedNegTerms };
+          if (Array.isArray(data.vetor_local.blockedIds)) {
+            data.vetor_local.blockedIds.forEach(id => state.blockedIds.add(id));
+          }
+          if (data.vetor_local.snoozedUntil && typeof data.vetor_local.snoozedUntil === "object") {
+            state.snoozedUntil = { ...state.snoozedUntil, ...data.vetor_local.snoozedUntil };
+          }
+          saveLocalMemory();
           return true;
         }
       } else {
@@ -1493,7 +1551,7 @@ Regras:
         card.style.opacity = "1";
         state.currentIndex++;
         await renderCurrentCard();
-      }, 160);
+      }, 150);
     }
 
     function runLocalDnaCalibration(hist) {
@@ -1741,7 +1799,16 @@ Responda APENAS em JSON válido neste formato exato:
       }
     });
 
-    $("btnConfig").addEventListener("click", () => $("configModal").classList.add("open"));
+    $("btnConfig").addEventListener("click", () => {
+      const saved = getKeys();
+      if (saved) {
+        $("inTmdb").value = saved.tmdb || "";
+        $("inGemini").value = saved.gemini || "";
+        $("inRegion").value = saved.region || state.dna.regiao || "interior-minas-gerais";
+        $("inFirebase").value = saved.firebase ? JSON.stringify(saved.firebase, null, 2) : "";
+      }
+      $("configModal").classList.add("open");
+    });
     $("btnCloseConfig").addEventListener("click", () => $("configModal").classList.remove("open"));
 
     $("btnSaveConfig").addEventListener("click", async () => {
@@ -1760,6 +1827,55 @@ Responda APENAS em JSON válido neste formato exato:
         await fetchBatch(cfg);
       } catch {
         alert("Verifique se o bloco firebaseConfig foi colado corretamente.");
+      }
+    });
+
+    $("btnExportBackup").addEventListener("click", async () => {
+      const saved = getKeys();
+      const backupObj = {
+        v: 1,
+        config: saved,
+        region: state.dna.regiao,
+        memory: {
+          blocked: Array.from(state.blockedIds).slice(-600),
+          snoozed: state.snoozedUntil
+        }
+      };
+      const text = JSON.stringify(backupObj);
+      $("inBackupBox").value = text;
+      try {
+        await navigator.clipboard.writeText(text);
+        $("statusLine").textContent = "Backup copiado! Cole em local seguro antes de zerar o celular.";
+      } catch {
+        $("statusLine").textContent = "Backup gerado na caixa — copie o texto antes de zerar o celular.";
+      }
+    });
+
+    $("btnImportBackup").addEventListener("click", async () => {
+      try {
+        const parsed = JSON.parse($("inBackupBox").value.trim());
+        const cfg = parsed.config || parsed;
+        if (!cfg?.firebase) {
+          alert("Backup inválido: firebaseConfig ausente.");
+          return;
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+        state.dna.regiao = cfg.region || parsed.region || "interior-minas-gerais";
+        if (parsed.memory) {
+          if (Array.isArray(parsed.memory.blocked)) {
+            parsed.memory.blocked.forEach(k => state.blockedIds.add(k));
+          }
+          if (parsed.memory.snoozed && typeof parsed.memory.snoozed === "object") {
+            state.snoozedUntil = { ...state.snoozedUntil, ...parsed.memory.snoozed };
+          }
+          saveLocalMemory();
+        }
+        $("configModal").classList.remove("open");
+        await initFirebase(cfg.firebase);
+        await fetchBatch(cfg);
+        $("statusLine").textContent = "Backup restaurado no aparelho!";
+      } catch {
+        alert("Não foi possível ler o JSON do backup.");
       }
     });
 
