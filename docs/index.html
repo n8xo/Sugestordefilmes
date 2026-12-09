@@ -37,18 +37,20 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
       margin-bottom: 8px;
       flex-shrink: 0;
     }
-    .brand { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.4px; }
+    .brand { font-weight: 800; font-size: 1.12rem; letter-spacing: -0.4px; white-space: nowrap; }
     .brand span { color: var(--accent); }
+    .header-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
     .icon-btn {
       background: var(--surface);
       border: 1px solid var(--border-subtle);
       color: var(--text);
-      padding: 6px 9px;
+      padding: 6px 8px;
       border-radius: 10px;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       cursor: pointer;
       touch-action: manipulation;
     }
@@ -104,7 +106,7 @@
 
     .media-box {
       position: relative;
-      height: 276px;
+      height: 272px;
       background: #090b10;
       overflow: hidden;
       flex-shrink: 0;
@@ -333,7 +335,7 @@
       border-radius: 18px;
       padding: 18px;
       width: 100%;
-      max-width: 420px;
+      max-width: 430px;
       max-height: 90dvh;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
@@ -383,7 +385,7 @@
       touch-action: manipulation;
     }
     .search-results {
-      max-height: 190px;
+      max-height: 165px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -406,6 +408,61 @@
       border-color: var(--green);
       background: rgba(16, 185, 129, 0.12);
     }
+    .point-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 4px;
+    }
+    .point-pill {
+      background: var(--bg);
+      border: 1px solid #2e364a;
+      color: var(--muted);
+      padding: 5px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .point-pill.active {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: var(--green);
+      color: #a7f3d0;
+      font-weight: 600;
+    }
+    .fixed-list {
+      margin-top: 14px;
+      border-top: 1px solid #2e364a;
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .fixed-row {
+      background: var(--bg);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 11px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 0.77rem;
+    }
+    .fixed-row-title { font-weight: 700; color: #fff; }
+    .fixed-row-sub { color: var(--muted); font-size: 0.7rem; margin-top: 2px; }
+    .del-btn {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      border-radius: 8px;
+      padding: 4px 7px;
+      font-size: 0.7rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
     .status-line {
       font-size: 0.72rem;
       color: var(--muted);
@@ -419,7 +476,8 @@
 
   <header>
     <div class="brand">Cine<span>Radar</span> <small style="font-size:0.7rem;color:var(--muted);font-weight:500;">MG</small></div>
-    <div style="display:flex;gap:5px;">
+    <div class="header-actions">
+      <button class="icon-btn" id="btnFixedWorks">📌 Fixas</button>
       <button class="icon-btn" id="btnQuickLog">➕ Registrar</button>
       <button class="icon-btn" id="btnAnaliseIA">🧠 Calibrar</button>
       <button class="icon-btn" id="btnConfig">⚙️ Chaves</button>
@@ -499,6 +557,56 @@
     <div class="status-line" id="statusLine">Toque nos botões para decidir • Nuvem: aguardando</div>
   </div>
 
+  <!-- Modal Obras Fixas de Gosto -->
+  <div class="modal" id="fixedWorksModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>📌 Obras Fixas de Gosto</h2>
+        <button class="icon-btn" id="btnCloseFixedWorks">✕</button>
+      </div>
+      <p>Fixe obras que definem o seu gosto ou que você voltaria a ver. Elas servem de referência equilibrada sem travar sua variedade.</p>
+
+      <div class="field" style="display:flex;gap:6px;">
+        <input type="text" id="inFixedSearch" placeholder="Buscar filme ou série já assistido..." />
+        <button class="icon-btn" id="btnDoFixedSearch" style="white-space:nowrap;">Buscar</button>
+      </div>
+
+      <div class="search-results" id="fixedSearchResults"></div>
+
+      <div class="field">
+        <label>Sua Nota: <strong id="fixedRatingLabel">9 / 10</strong></label>
+        <input type="range" id="inFixedRating" min="1" max="10" value="9" />
+      </div>
+
+      <div class="field">
+        <label>Consumo / Conclusão</label>
+        <select id="inFixedConsume">
+          <option value="completo">Completo (viu inteiro)</option>
+          <option value="maratona">Maratona</option>
+          <option value="picado">Picado</option>
+          <option value="pausada">Pausada</option>
+          <option value="abandonada">Abandonei</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Pontos que mais chamam atenção</label>
+        <div class="point-pills" id="fixedPointPills">
+          <button type="button" class="point-pill active" data-point="ritmo">Ritmo</button>
+          <button type="button" class="point-pill active" data-point="clima">Clima/Visual</button>
+          <button type="button" class="point-pill" data-point="historia">História</button>
+          <button type="button" class="point-pill" data-point="elenco">Elenco</button>
+          <button type="button" class="point-pill" data-point="reassistivel">♻️ Reassistível</button>
+        </div>
+      </div>
+
+      <button class="save-btn" id="btnSaveFixedWork">Fixar Obra como Referência</button>
+
+      <div class="fixed-list" id="fixedWorksList"></div>
+    </div>
+  </div>
+
+  <!-- Modal Registro Rápido -->
   <div class="modal" id="quickLogModal">
     <div class="modal-card">
       <div class="modal-header">
@@ -537,6 +645,7 @@
     </div>
   </div>
 
+  <!-- Modal Config e Backup -->
   <div class="modal" id="configModal">
     <div class="modal-card">
       <div class="modal-header">
@@ -569,7 +678,7 @@
 
       <div class="field" style="margin-top:12px;border-top:1px solid #2e364a;padding-top:10px;">
         <label>Backup Portátil para Troca de Celular (JSON)</label>
-        <textarea id="inBackupBox" rows="3" placeholder="Toque em 'Gerar Backup' para copiar ou cole aqui um backup salvo para restaurar no aparelho novo..."></textarea>
+        <textarea id="inBackupBox" rows="3" placeholder="Toque em 'Gerar / Copiar' para copiar ou cole aqui um backup salvo para restaurar no aparelho novo..."></textarea>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
           <button class="secondary-btn" id="btnExportBackup" type="button">📋 Gerar / Copiar</button>
           <button class="secondary-btn" id="btnImportBackup" type="button">📥 Restaurar Aqui</button>
@@ -609,25 +718,27 @@
 
     const ATTRIBUTE_RULES = {
       epoca: {
-        futuro: ["futuro", "futurista", "cyber", "android", "robo", "robos", "ia ", "inteligencia artificial", "pos-apocal", "distop", "espaco", "espacial", "galaxia", "planeta", "alien"],
-        passado_historico: ["seculo", "medieval", "imperio", "guerra mundial", "antigo", "vitorian", "renasc", "reino", "coroa", "colonial", "histor"],
-        anos_80_90: ["anos 80", "anos 90", "80s", "90s", "fita cassete", "fliperama", "arcade", "nostalg"],
-        contemporaneo: ["hoje", "atual", "cidade", "metropole", "escritorio", "apartamento", "rua", "jovem", "universidad"]
+        futuro: ["futuro", "futurista", "cyber", "android", "robo", "robos", "ia ", "inteligencia artificial", "pos-apocal", "distop", "espaco", "espacial", "galaxia", "planeta", "alien", "orbita", "nave"],
+        passado_historico: ["seculo", "medieval", "imperio", "guerra mundial", "antigo", "vitorian", "renasc", "reino", "coroa", "colonial", "histor", "batalha medieval", "feudal"],
+        anos_80_90: ["anos 80", "anos 90", "80s", "90s", "fita cassete", "fliperama", "arcade", "nostalg", "decada de 80", "decada de 90"],
+        contemporaneo: ["hoje", "atual", "cidade", "metropole", "escritorio", "apartamento", "rua", "jovem", "universidad", "empresa", "bairro"]
       },
       clima_visual: {
-        vibrante_neon: ["neon", "noturno", "noite", "luzes", "eletric", "subterraneo", "clube", "rave"],
-        solar_leve: ["sol", "praia", "verao", "colorid", "ensolarad", "ilha", "costa", "ferias", "leve"],
-        sombrio_tenso: ["escuro", "sombri", "sombra", "nevoa", "chuv", "noite", "ocult", "misterio", "crime", "sangu"],
-        sobrio_realista: ["realista", "cru", "cotidian", "simples", "direto", "document", "bastidor"]
+        vibrante_neon: ["neon", "noturno", "luzes", "eletric", "subterraneo", "clube", "rave", "balada", "colorido"],
+        solar_leve: ["sol", "praia", "verao", "ensolarad", "ilha", "costa", "ferias", "leve", "luminos", "campestre"],
+        sombrio_tenso: ["escuro", "sombri", "sombra", "nevoa", "chuv", "ocult", "misterio", "crime", "sangu", "ameaca", "perigo", "noite"],
+        sobrio_realista: ["realista", "cru", "cotidian", "simples", "direto", "document", "bastidor", "verdade", "rotina"]
       },
       som_ritmo: {
-        ritmo_rapido: ["acao", "adrenalina", "perseguicao", "luta", "missao", "explos", "fuga", "veloz", "rapido", "tiroteio"],
-        ritmo_lento: ["lento", "arrastad", "contemplat", "silencio", "pausad", "reflexiv", "demorado", "longo"],
-        comedia_leve: ["comedia", "humor", "engracad", "ironia", "sarcasmo", "piada", "divertid", "trapalha"]
+        ritmo_rapido: ["acao", "adrenalina", "perseguicao", "luta", "missao", "explos", "fuga", "veloz", "rapido", "tiroteio", "resgate", "corrida"],
+        ritmo_lento: ["lento", "arrastad", "contemplat", "silencio", "pausad", "reflexiv", "demorado", "longo", "melancol", "solidao"],
+        comedia_leve: ["comedia", "humor", "engracad", "ironia", "sarcasmo", "piada", "divertid", "trapalha", "gargalh"],
+        tensao_suspense: ["suspense", "investig", "segredo", "conspir", "caca", "sobreviv", "enigma", "armadilha", "chantagem"]
       },
       producao: {
-        efeito_pratico: ["duble", "pratico", "maquiagem", "protese", "fisic", "carro", "moto", "stunt", "ao vivo"],
-        efeito_digital: ["magia", "feitico", "dragao", "monstro", "super", "heroi", "vilao", "cgi", "efeitos especiais", "animacao"]
+        efeito_pratico: ["duble", "pratico", "maquiagem", "protese", "fisic", "carro", "moto", "stunt", "ao vivo", "artesanal"],
+        efeito_digital: ["magia", "feitico", "dragao", "monstro", "super", "heroi", "vilao", "cgi", "efeitos especiais", "animacao", "criatura"],
+        drama_personagens: ["familia", "relacionamento", "casamento", "irmos", "pai", "mae", "filho", "filha", "identidade", "escolha"]
       }
     };
 
@@ -648,6 +759,8 @@
       isBusy: false,
       aiCooldownUntil: 0,
       selectedQuickItem: null,
+      selectedFixedItem: null,
+      fixedWorks: [],
       providersCache: {},
       blockedIds: new Set(),
       snoozedUntil: {},
@@ -655,6 +768,7 @@
       genreRejectionCount: {},
       mediaAffinities: { movie: 0, tv: 0 },
       attributeAffinities: {},
+      attributeRejections: {},
       learnedPosTerms: {},
       learnedNegTerms: {},
       forumFrictionTerms: new Set(),
@@ -696,9 +810,10 @@
     function extractTableRow(item) {
       const texto = normalizePlain(`${item.title || item.name || ""} ${item.overview || ""}`);
       const genres = item.genre_ids || [];
+      const releaseYear = Number((item.release_date || item.first_air_date || "").slice(0, 4)) || 0;
       const row = {
         titulo: item.title || item.name || "",
-        ano: (item.release_date || item.first_air_date || "").slice(0, 4),
+        ano: releaseYear ? String(releaseYear) : "",
         epoca: [],
         clima_visual: [],
         som_ritmo: [],
@@ -719,8 +834,14 @@
       if (genres.some(g => [35, 10751].includes(g)) && !row.som_ritmo.includes("comedia_leve")) {
         row.som_ritmo.push("comedia_leve");
       }
+      if (genres.some(g => [53, 9648].includes(g)) && !row.som_ritmo.includes("tensao_suspense")) {
+        row.som_ritmo.push("tensao_suspense");
+      }
       if (genres.includes(16) && !row.producao.includes("efeito_digital")) {
         row.producao.push("efeito_digital");
+      }
+      if (genres.includes(18) && !row.producao.includes("drama_personagens")) {
+        row.producao.push("drama_personagens");
       }
       if (genres.some(g => [878, 14, 10765].includes(g)) && row.epoca.length === 0) {
         row.epoca.push(genres.includes(878) ? "futuro" : "passado_historico");
@@ -728,7 +849,10 @@
       if (genres.includes(36) && !row.epoca.includes("passado_historico")) {
         row.epoca.push("passado_historico");
       }
-      if (genres.some(g => [27, 53, 80, 9648].includes(g)) && !row.clima_visual.includes("sombrio_tenso")) {
+      if (releaseYear >= 1980 && releaseYear <= 1999 && !row.epoca.includes("anos_80_90") && row.epoca.length === 0) {
+        row.epoca.push("anos_80_90");
+      }
+      if (genres.some(g => [27, 80].includes(g)) && !row.clima_visual.includes("sombrio_tenso")) {
         row.clima_visual.push("sombrio_tenso");
       }
 
@@ -757,10 +881,50 @@
         "ritmo:ritmo_rapido": "Ritmo Rápido",
         "ritmo:ritmo_lento": "Ritmo Lento",
         "ritmo:comedia_leve": "Tom Leve",
+        "ritmo:tensao_suspense": "Suspense/Mistério",
         "prod:efeito_pratico": "Físico/Prático",
-        "prod:efeito_digital": "Efeitos/Fantasia"
+        "prod:efeito_digital": "Efeitos/Fantasia",
+        "prod:drama_personagens": "Foco em Relações"
       };
       return labels[fullTag] || fullTag;
+    }
+
+    function computeFixedReferenceBonus(item) {
+      if (!Array.isArray(state.fixedWorks) || state.fixedWorks.length === 0) return { bonus: 0, matchedTitles: [] };
+      const genres = new Set(item.genre_ids || []);
+      const tags = new Set(item._tableTags || []);
+      const mType = item.media_type === "tv" ? "tv" : "movie";
+      let rawBonus = 0;
+      const matchedTitles = [];
+
+      state.fixedWorks.forEach(fw => {
+        if (fw.consumeMode === "abandonada") return;
+        const ratingWeight = Math.max(0.2, (Number(fw.rating) || 7) / 10);
+        const rewatchBoost = fw.points?.includes("reassistivel") ? 1.15 : 1.0;
+        let sim = 0;
+
+        if (fw.media_type === mType) sim += 0.35;
+        const fwGenres = fw.generos || [];
+        if (fwGenres.length > 0 && genres.size > 0) {
+          const overlapG = fwGenres.filter(g => genres.has(g)).length;
+          sim += (overlapG / Math.max(1, fwGenres.length)) * 0.9;
+        }
+        const fwTags = fw.atributos_tabela || [];
+        if (fwTags.length > 0 && tags.size > 0) {
+          const overlapT = fwTags.filter(t => tags.has(t)).length;
+          sim += (overlapT / Math.max(1, fwTags.length)) * 1.1;
+        }
+
+        if (sim >= 0.75) {
+          rawBonus += sim * ratingWeight * rewatchBoost * 2.2;
+          if (matchedTitles.length < 2) matchedTitles.push(fw.titulo);
+        }
+      });
+
+      return {
+        bonus: Math.min(10, rawBonus),
+        matchedTitles
+      };
     }
 
     function absorbForumFrictionSignals(signals) {
@@ -790,8 +954,9 @@
     function getHistoryScaleFactor() {
       const totalVotes = Object.values(state.genreRejectionCount).reduce((acc, v) => acc + v, 0)
         + Math.abs(state.mediaAffinities.movie || 0) * 0.25
-        + Math.abs(state.mediaAffinities.tv || 0) * 0.25;
-      return 1 / (1 + Math.max(0, totalVotes - 8) * 0.04);
+        + Math.abs(state.mediaAffinities.tv || 0) * 0.25
+        + state.fixedWorks.length * 0.8;
+      return 1 / (1 + Math.max(0, totalVotes - 8) * 0.035);
     }
 
     function loadAiCooldown() {
@@ -877,6 +1042,7 @@
         const raw = JSON.parse(localStorage.getItem(MEMORY_KEY)) || {};
         if (Array.isArray(raw.blocked)) raw.blocked.forEach(k => state.blockedIds.add(k));
         if (raw.snoozed && typeof raw.snoozed === "object") state.snoozedUntil = { ...state.snoozedUntil, ...raw.snoozed };
+        if (Array.isArray(raw.fixedWorks)) state.fixedWorks = raw.fixedWorks;
       } catch {}
     }
 
@@ -884,7 +1050,8 @@
       try {
         localStorage.setItem(MEMORY_KEY, JSON.stringify({
           blocked: Array.from(state.blockedIds),
-          snoozed: state.snoozedUntil
+          snoozed: state.snoozedUntil,
+          fixedWorks: state.fixedWorks
         }));
       } catch {}
     }
@@ -930,6 +1097,8 @@
             genreAffinities: state.genreAffinities,
             genreRejectionCount: state.genreRejectionCount,
             attributeAffinities: state.attributeAffinities,
+            attributeRejections: state.attributeRejections,
+            fixedWorks: state.fixedWorks,
             learnedPosTerms: compactPosTerms,
             learnedNegTerms: compactNegTerms,
             blockedIds: recentBlocked,
@@ -966,6 +1135,10 @@
           if (data.vetor_local.genreAffinities) state.genreAffinities = { ...data.vetor_local.genreAffinities };
           if (data.vetor_local.genreRejectionCount) state.genreRejectionCount = { ...data.vetor_local.genreRejectionCount };
           if (data.vetor_local.attributeAffinities) state.attributeAffinities = { ...data.vetor_local.attributeAffinities };
+          if (data.vetor_local.attributeRejections) state.attributeRejections = { ...data.vetor_local.attributeRejections };
+          if (Array.isArray(data.vetor_local.fixedWorks)) {
+            state.fixedWorks = data.vetor_local.fixedWorks;
+          }
           if (data.vetor_local.learnedPosTerms) state.learnedPosTerms = { ...data.vetor_local.learnedPosTerms };
           if (data.vetor_local.learnedNegTerms) state.learnedNegTerms = { ...data.vetor_local.learnedNegTerms, ...state.learnedNegTerms };
           if (Array.isArray(data.vetor_local.blockedIds)) {
@@ -1000,6 +1173,7 @@
       const genreScores = {};
       const genreRejections = {};
       const attrScores = {};
+      const attrRejections = {};
       const posTerms = {};
       const negTerms = {};
       const now = Date.now();
@@ -1041,7 +1215,10 @@
 
         if (Array.isArray(data.atributos_tabela)) {
           data.atributos_tabela.forEach(tag => {
-            attrScores[tag] = (attrScores[tag] || 0) + delta * 0.75;
+            attrScores[tag] = (attrScores[tag] || 0) + delta * 0.85;
+            if (data.gesto === "baixo" || data.modo_consumo === "abandonada") {
+              attrRejections[tag] = (attrRejections[tag] || 0) + 1;
+            }
           });
         }
 
@@ -1057,6 +1234,7 @@
       state.genreAffinities = genreScores;
       state.genreRejectionCount = genreRejections;
       state.attributeAffinities = attrScores;
+      state.attributeRejections = attrRejections;
       state.learnedPosTerms = posTerms;
       state.learnedNegTerms = negTerms;
       saveLocalMemory();
@@ -1124,19 +1302,31 @@
         reasons.push(matchedPosGenres.slice(0, 2).join(", "));
       }
 
-      let tableCrossScore = 0;
+      let tableWeightedSum = 0;
       const crossPosTags = [];
       const crossNegTags = [];
       activeTags.forEach(tag => {
         const tVal = state.attributeAffinities[tag] || 0;
-        tableCrossScore += tVal;
-        if (tVal >= 2.2) crossPosTags.push(formatReadableTag(tag));
-        if (tVal <= -2.2) crossNegTags.push(formatReadableTag(tag));
+        const tRej = state.attributeRejections[tag] || 0;
+        if (tVal > 0) {
+          tableWeightedSum += Math.min(8, tVal * 0.65);
+          if (tVal >= 2.2) crossPosTags.push(formatReadableTag(tag));
+        } else if (tVal < 0 || tRej >= 2) {
+          const rejPenalty = Math.max(0, tRej - 1) * 2.2 + Math.abs(Math.min(0, tVal)) * 0.85;
+          tableWeightedSum -= Math.min(10, rejPenalty);
+          if (tVal <= -2.2 || tRej >= 2) crossNegTags.push(formatReadableTag(tag));
+        }
       });
-      const tableAdj = Math.max(-12, Math.min(14, (tableCrossScore / Math.max(1, activeTags.length)) * 2.1 * scale));
+      const tableAdj = Math.max(-14, Math.min(15, (tableWeightedSum / Math.max(1, Math.min(3, activeTags.length))) * 1.9 * scale));
       score += tableAdj;
       if (crossPosTags.length > 0) {
-        reasons.push(`cruzamento: ${crossPosTags.slice(0, 2).join(" + ")}`);
+        reasons.push(`tabela: ${crossPosTags.slice(0, 2).join(" + ")}`);
+      }
+
+      const fixedRef = computeFixedReferenceBonus(item);
+      score += fixedRef.bonus;
+      if (fixedRef.bonus >= 2.5 && fixedRef.matchedTitles.length > 0) {
+        reasons.push(`ref. fixa: ${fixedRef.matchedTitles[0]}`);
       }
 
       const rawText = `${item.title || item.name || ""} ${item.overview || ""}`;
@@ -1169,8 +1359,8 @@
 
       const negTerms = getNegativeKeywordsFromDNA();
       const negHits = negTerms.filter(k => texto.includes(k)).length;
-      const negWeight = state.vibe === "descoberta" ? 2.0 : 4.0;
-      const negPenalty = Math.min(22, negHits * negWeight + (crossNegTags.length > 0 ? 4 : 0));
+      const negWeight = state.vibe === "descoberta" ? 2.0 : 4.2;
+      const negPenalty = Math.min(24, negHits * negWeight + (crossNegTags.length > 0 ? 4.5 : 0));
       score -= negPenalty;
 
       const deterministicTieBreaker = ((indexOffset % 3) - 1) * 0.4;
@@ -1217,7 +1407,6 @@
     }
 
     function buildSmartLocalInsight(item) {
-      const row = item._tableRow || extractTableRow(item);
       const tags = (item._tableTags || []).map(formatReadableTag).slice(0, 3);
       const tagStr = tags.length > 0 ? tags.join(" • ") : "Mix geral";
 
@@ -1537,7 +1726,7 @@ Regras:
         $("seriesControls").style.display = "none";
       }
 
-      $("cardInsight").innerHTML = "🔍 Cruzando atributos, ritmo e perfil...";
+      $("cardInsight").innerHTML = "🔍 Cruzando atributos, fixas e perfil...";
       $("cardProbe").style.display = "none";
 
       loadWatchProviders(item, keys);
@@ -1586,7 +1775,10 @@ Regras:
       });
 
       activeTags.forEach(tag => {
-        state.attributeAffinities[tag] = (state.attributeAffinities[tag] || 0) + delta * 0.75;
+        state.attributeAffinities[tag] = (state.attributeAffinities[tag] || 0) + delta * 0.85;
+        if (gesture === "baixo" || consumeMode === "abandonada") {
+          state.attributeRejections[tag] = (state.attributeRejections[tag] || 0) + 1;
+        }
       });
 
       const tokens = tokenizeText(`${item.title || item.name || ""} ${item.overview || ""}`);
@@ -1625,6 +1817,58 @@ Regras:
         modo_consumo: mType === "tv" ? consumeMode : null,
         timestamp: new Date().toISOString()
       };
+    }
+
+    function applyFixedWorkSignal(fw, sign = 1) {
+      const mType = fw.media_type === "tv" ? "tv" : "movie";
+      const ratingFactor = Math.max(0.3, (Number(fw.rating) || 8) / 10);
+      const consumeAdj = fw.consumeMode === "abandonada" ? -2.0 : (fw.consumeMode === "maratona" ? 1.2 : 0.6);
+      const delta = sign * (2.4 * ratingFactor + consumeAdj);
+
+      state.mediaAffinities[mType] = (state.mediaAffinities[mType] || 0) + delta * 0.65;
+      (fw.generos || []).forEach(gId => {
+        state.genreAffinities[gId] = (state.genreAffinities[gId] || 0) + delta * 0.8;
+      });
+      (fw.atributos_tabela || []).forEach(tag => {
+        state.attributeAffinities[tag] = (state.attributeAffinities[tag] || 0) + delta * 0.85;
+      });
+    }
+
+    function renderFixedWorksList() {
+      const box = $("fixedWorksList");
+      if (!state.fixedWorks.length) {
+        box.innerHTML = `<div class="fixed-row"><span class="fixed-row-sub">Nenhuma obra fixa salva ainda.</span></div>`;
+        return;
+      }
+      box.innerHTML = "";
+      state.fixedWorks.forEach(fw => {
+        const row = document.createElement("div");
+        row.className = "fixed-row";
+        const pts = (fw.points || []).join(", ");
+        row.innerHTML = `
+          <div>
+            <div class="fixed-row-title">${escapeHtml(fw.titulo)} <small style="color:var(--green);">★ ${escapeHtml(fw.rating)}/10</small></div>
+            <div class="fixed-row-sub">${escapeHtml(fw.media_type === "tv" ? "Série" : "Filme")} • ${escapeHtml(fw.consumeMode || "completo")}${pts ? ` • ${escapeHtml(pts)}` : ""}</div>
+          </div>
+          <button type="button" class="del-btn" data-id="${escapeHtml(fw.id)}">🗑️</button>
+        `;
+        row.querySelector(".del-btn").addEventListener("click", async () => {
+          const idx = state.fixedWorks.findIndex(x => String(x.id) === String(fw.id));
+          if (idx === -1) return;
+          const [removed] = state.fixedWorks.splice(idx, 1);
+          applyFixedWorkSignal(removed, -1);
+          saveLocalMemory();
+          await persistConsolidatedVector();
+          reRankRemainingQueueFromCurrent();
+          if (state.queue[state.currentIndex]) {
+            scoreCandidate(state.queue[state.currentIndex], 0);
+            $("cardMatch").textContent = `Match ${state.queue[state.currentIndex]._matchPct || 75}%`;
+          }
+          renderFixedWorksList();
+          $("statusLine").textContent = `Removida das fixas: ${removed.titulo}`;
+        });
+        box.appendChild(row);
+      });
     }
 
     async function handleSwipe(gesture) {
@@ -1708,10 +1952,113 @@ Regras:
       const likedStr = [...topLiked, ...topAttr].slice(0, 3).join(", ") || "ritmo dinâmico";
       const avoidedStr = topAvoided.length ? topAvoided.join(", ") : "títulos que geram rejeição ou pulo rápido";
       const retNote = highRetentionCount > 0 ? ` (${highRetentionCount} com retenção alta)` : "";
+      const fixedNote = state.fixedWorks.length > 0 ? ` • ${state.fixedWorks.length} obra(s) fixa(s)` : "";
 
-      return `Leitura local ponderada${retNote}: maior afinidade com ${likedStr}, reduzindo peso para ${avoidedStr}.`;
+      return `Leitura local ponderada${retNote}${fixedNote}: maior afinidade com ${likedStr}, reduzindo peso para ${avoidedStr}.`;
     }
 
+    // Eventos Obras Fixas
+    $("btnFixedWorks").addEventListener("click", () => {
+      state.selectedFixedItem = null;
+      $("fixedSearchResults").innerHTML = "";
+      $("inFixedRating").value = 9;
+      $("fixedRatingLabel").textContent = "9 / 10";
+      renderFixedWorksList();
+      $("fixedWorksModal").classList.add("open");
+    });
+
+    $("btnCloseFixedWorks").addEventListener("click", () => $("fixedWorksModal").classList.remove("open"));
+
+    $("inFixedRating").addEventListener("input", (e) => {
+      $("fixedRatingLabel").textContent = `${e.target.value} / 10`;
+    });
+
+    document.querySelectorAll(".point-pill").forEach(pill => {
+      pill.addEventListener("click", () => pill.classList.toggle("active"));
+    });
+
+    $("btnDoFixedSearch").addEventListener("click", async () => {
+      const keys = getKeys();
+      const term = $("inFixedSearch").value.trim();
+      if (!keys?.tmdb || !term) return;
+
+      const box = $("fixedSearchResults");
+      box.innerHTML = `<div class="search-item">Buscando "${escapeHtml(term)}" no TMDB...</div>`;
+      try {
+        const res = await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${keys.tmdb}&language=pt-BR&query=${encodeURIComponent(term)}`).then(r => r.json());
+        const items = (res.results || []).filter(x => x.media_type === "movie" || x.media_type === "tv").slice(0, 6);
+        if (items.length === 0) {
+          box.innerHTML = `<div class="search-item">Nenhum resultado encontrado.</div>`;
+          return;
+        }
+        box.innerHTML = "";
+        items.forEach(it => {
+          const yr = (it.release_date || it.first_air_date || "").slice(0, 4);
+          const row = document.createElement("div");
+          row.className = "search-item";
+          row.innerHTML = `<span><strong>${escapeHtml(it.title || it.name)}</strong> (${escapeHtml(yr)})</span><small>${it.media_type === "tv" ? "Série" : "Filme"}</small>`;
+          row.addEventListener("click", () => {
+            document.querySelectorAll("#fixedSearchResults .search-item").forEach(el => el.classList.remove("selected"));
+            row.classList.add("selected");
+            state.selectedFixedItem = it;
+          });
+          box.appendChild(row);
+        });
+      } catch {
+        box.innerHTML = `<div class="search-item">Erro ao buscar no TMDB.</div>`;
+      }
+    });
+
+    $("btnSaveFixedWork").addEventListener("click", async () => {
+      const it = state.selectedFixedItem;
+      if (!it) {
+        alert("Busque e toque em um título primeiro.");
+        return;
+      }
+      const rating = Number($("inFixedRating").value) || 8;
+      const consumeMode = $("inFixedConsume").value;
+      const points = Array.from(document.querySelectorAll(".point-pill.active")).map(el => el.dataset.point);
+      const tableRow = extractTableRow(it);
+      const activeTags = getActiveTableTags(tableRow);
+      const mType = it.media_type === "tv" ? "tv" : "movie";
+      const entryId = `${mType}_${it.id}`;
+
+      const existingIdx = state.fixedWorks.findIndex(x => String(x.id) === entryId);
+      if (existingIdx !== -1) {
+        const [prev] = state.fixedWorks.splice(existingIdx, 1);
+        applyFixedWorkSignal(prev, -1);
+      }
+
+      const fw = {
+        id: entryId,
+        tmdb_id: it.id,
+        titulo: it.title || it.name,
+        media_type: mType,
+        generos: it.genre_ids || [],
+        atributos_tabela: activeTags,
+        rating,
+        consumeMode,
+        points,
+        salvo_em: new Date().toISOString()
+      };
+
+      state.fixedWorks.unshift(fw);
+      applyFixedWorkSignal(fw, 1);
+      state.blockedIds.add(entryId);
+      saveLocalMemory();
+      await persistConsolidatedVector();
+      reRankRemainingQueueFromCurrent();
+
+      if (state.queue[state.currentIndex]) {
+        scoreCandidate(state.queue[state.currentIndex], 0);
+        $("cardMatch").textContent = `Match ${state.queue[state.currentIndex]._matchPct || 75}%`;
+      }
+
+      renderFixedWorksList();
+      $("statusLine").textContent = `Fixada nas referências: ${fw.titulo} (${rating}/10)`;
+    });
+
+    // Eventos Registro Rápido
     $("btnQuickLog").addEventListener("click", () => {
       state.selectedQuickItem = null;
       $("quickSearchResults").innerHTML = "";
@@ -1742,7 +2089,7 @@ Regras:
           row.className = "search-item";
           row.innerHTML = `<span><strong>${escapeHtml(it.title || it.name)}</strong> (${escapeHtml(yr)})</span><small>${it.media_type === "tv" ? "Série" : "Filme"}</small>`;
           row.addEventListener("click", () => {
-            document.querySelectorAll(".search-item").forEach(el => el.classList.remove("selected"));
+            document.querySelectorAll("#quickSearchResults .search-item").forEach(el => el.classList.remove("selected"));
             row.classList.add("selected");
             state.selectedQuickItem = it;
             $("quickSeriesField").style.display = it.media_type === "tv" ? "block" : "none";
@@ -1840,8 +2187,8 @@ Regras:
           hist = snap.docs.map(d => d.data());
         }
 
-        if (hist.length === 0) {
-          $("cardInsight").innerHTML = "⚠️ <strong>Sem dados na nuvem ainda:</strong> avalie alguns cartões e tente novamente.";
+        if (hist.length === 0 && state.fixedWorks.length === 0) {
+          $("cardInsight").innerHTML = "⚠️ <strong>Sem dados ainda:</strong> avalie cartões ou adicione obras fixas.";
           return;
         }
 
@@ -1849,7 +2196,7 @@ Regras:
         let negPatterns = [];
         let usedMode = "local";
 
-        if (keys?.gemini && isAiAvailable()) {
+        if (keys?.gemini && isAiAvailable() && hist.length > 0) {
           const rejectedItems = hist.filter(h => h.gesto === "baixo" || h.gesto === "esquerda" || h.faixa_retencao === "pulo_rapido");
           const acceptedItems = hist.filter(h => h.gesto === "cima" || h.gesto === "direita" || h.faixa_retencao === "retencao_alta");
 
@@ -1958,21 +2305,22 @@ Responda APENAS em JSON válido neste formato exato:
     $("btnExportBackup").addEventListener("click", async () => {
       const saved = getKeys();
       const backupObj = {
-        v: 1,
+        v: 2,
         config: saved,
         region: state.dna.regiao,
         memory: {
           blocked: Array.from(state.blockedIds).slice(-600),
-          snoozed: state.snoozedUntil
+          snoozed: state.snoozedUntil,
+          fixedWorks: state.fixedWorks
         }
       };
       const text = JSON.stringify(backupObj);
       $("inBackupBox").value = text;
       try {
         await navigator.clipboard.writeText(text);
-        $("statusLine").textContent = "Backup copiado! Cole em local seguro antes de zerar o celular.";
+        $("statusLine").textContent = "Backup copiado! Guarde antes de zerar o aparelho.";
       } catch {
-        $("statusLine").textContent = "Backup gerado na caixa — copie o texto antes de zerar o celular.";
+        $("statusLine").textContent = "Backup gerado na caixa — copie o texto antes de zerar o aparelho.";
       }
     });
 
@@ -1992,6 +2340,9 @@ Responda APENAS em JSON válido neste formato exato:
           }
           if (parsed.memory.snoozed && typeof parsed.memory.snoozed === "object") {
             state.snoozedUntil = { ...state.snoozedUntil, ...parsed.memory.snoozed };
+          }
+          if (Array.isArray(parsed.memory.fixedWorks)) {
+            state.fixedWorks = parsed.memory.fixedWorks;
           }
           saveLocalMemory();
         }
