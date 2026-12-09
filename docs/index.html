@@ -46,9 +46,9 @@
       background: var(--surface);
       border: 1px solid var(--border-subtle);
       color: var(--text);
-      padding: 6px 10px;
+      padding: 6px 9px;
       border-radius: 10px;
-      font-size: 0.8rem;
+      font-size: 0.76rem;
       cursor: pointer;
     }
 
@@ -105,7 +105,7 @@
     /* Área de Mídia (Pôster + Trailer Automático) */
     .media-box {
       position: relative;
-      height: 288px;
+      height: 282px;
       background: #090b10;
       overflow: hidden;
       flex-shrink: 0;
@@ -189,7 +189,32 @@
       background: var(--card);
     }
     .title { font-size: 1.18rem; font-weight: 800; line-height: 1.2; margin-bottom: 3px; }
-    .meta { font-size: 0.76rem; color: var(--muted); margin-bottom: 9px; }
+    .meta { font-size: 0.76rem; color: var(--muted); margin-bottom: 6px; }
+
+    /* Onde Assistir (BR) */
+    .watch-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 8px;
+      min-height: 22px;
+      align-items: center;
+    }
+    .watch-pill {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: #bae6fd;
+      padding: 3px 8px;
+      border-radius: 7px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    .watch-pill.muted {
+      background: rgba(255, 255, 255, 0.03);
+      border-color: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      font-weight: 500;
+    }
 
     /* Radar IA / Motor Local */
     .ai-box {
@@ -290,7 +315,7 @@
     .btn-up   { background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.7); color: #bae6fd; }
     .btn-right{ background: rgba(16, 185, 129, 0.20); border: 1px solid rgba(16, 185, 129, 0.7); color: #a7f3d0; }
 
-    /* Modal de Configuração (Chaves Locais) */
+    /* Modais */
     .modal {
       position: fixed;
       inset: 0;
@@ -311,11 +336,17 @@
       width: 100%;
       max-width: 420px;
     }
-    .modal-card h2 { font-size: 1.1rem; margin-bottom: 6px; }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .modal-card h2 { font-size: 1.08rem; }
     .modal-card p { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; line-height: 1.4; }
     .field { margin-bottom: 10px; }
     .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
-    .field input, .field textarea {
+    .field input, .field textarea, .field select {
       width: 100%;
       background: var(--bg);
       border: 1px solid #2e364a;
@@ -335,6 +366,30 @@
       cursor: pointer;
       margin-top: 6px;
     }
+    .search-results {
+      max-height: 190px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .search-item {
+      background: var(--bg);
+      border: 1px solid #2e364a;
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    .search-item.selected {
+      border-color: var(--green);
+      background: rgba(16, 185, 129, 0.12);
+    }
     .status-line {
       font-size: 0.72rem;
       color: var(--muted);
@@ -348,8 +403,9 @@
 
   <header>
     <div class="brand">Cine<span>Radar</span> <small style="font-size:0.7rem;color:var(--muted);font-weight:500;">MG</small></div>
-    <div style="display:flex;gap:6px;">
-      <button class="icon-btn" id="btnAnaliseIA">🧠 Calibrar IA</button>
+    <div style="display:flex;gap:5px;">
+      <button class="icon-btn" id="btnQuickLog">➕ Registrar</button>
+      <button class="icon-btn" id="btnAnaliseIA">🧠 Calibrar</button>
       <button class="icon-btn" id="btnConfig">⚙️ Chaves</button>
     </div>
   </header>
@@ -386,6 +442,7 @@
       <div class="card-body">
         <div class="title" id="cardTitle">Carregando recomendações...</div>
         <div class="meta" id="cardMeta">Conectando ao TMDB e Firestore</div>
+        <div class="watch-bar" id="watchBar"></div>
 
         <div class="ai-box" id="cardInsight">
           Configure suas chaves no botão <strong>⚙️ Chaves</strong> no canto superior para ativar o motor híbrido.
@@ -430,10 +487,52 @@
     <div class="status-line" id="statusLine">Toque nos botões para decidir • Nuvem: aguardando</div>
   </div>
 
+  <!-- Modal de Registro Rápido (Obras já vistas / maratonadas) -->
+  <div class="modal" id="quickLogModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>➕ Registrar Obra Vista / Maratona</h2>
+        <button class="icon-btn" id="btnCloseQuickLog">✕</button>
+      </div>
+      <p>Ensine o algoritmo instantaneamente com algo que você já assistiu ou está maratonando.</p>
+
+      <div class="field" style="display:flex;gap:6px;">
+        <input type="text" id="inQuickSearch" placeholder="Ex: Silicon Valley, Deadpool, O Bom Lugar..." />
+        <button class="icon-btn" id="btnDoQuickSearch" style="white-space:nowrap;">Buscar</button>
+      </div>
+
+      <div class="search-results" id="quickSearchResults"></div>
+
+      <div class="field">
+        <label>Avaliação para o DNA</label>
+        <select id="inQuickGesture">
+          <option value="cima">🔥 Obra-prima (+5.0)</option>
+          <option value="direita">💚 Gostei / Quero ver (+2.0)</option>
+          <option value="baixo">👎 Não curti / Rejeito (-4.0)</option>
+        </select>
+      </div>
+
+      <div class="field" id="quickSeriesField" style="display:none;">
+        <label>Ritmo de Consumo (Série)</label>
+        <select id="inQuickConsume">
+          <option value="maratona">Maratona</option>
+          <option value="picado">Picado</option>
+          <option value="pausada">Pausada</option>
+          <option value="abandonada">Abandonei</option>
+        </select>
+      </div>
+
+      <button class="save-btn" id="btnSaveQuickLog">Salvar no DNA e Reordenar Fila</button>
+    </div>
+  </div>
+
   <!-- Modal de Configuração (Salvo apenas no seu celular) -->
   <div class="modal" id="configModal">
     <div class="modal-card">
-      <h2>Conexões Privadas do Aparelho</h2>
+      <div class="modal-header">
+        <h2>Conexões Privadas do Aparelho</h2>
+        <button class="icon-btn" id="btnCloseConfig">✕</button>
+      </div>
       <p>Suas chaves ficam salvas apenas na memória deste navegador e nunca vão para o GitHub.</p>
 
       <div class="field">
@@ -503,6 +602,8 @@
       soundUnlocked: false,
       isBusy: false,
       aiCooldownUntil: 0,
+      selectedQuickItem: null,
+      providersCache: {},
       blockedIds: new Set(),
       snoozedUntil: {},
       genreAffinities: {},
@@ -510,7 +611,6 @@
       mediaAffinities: { movie: 0, tv: 0 },
       learnedPosTerms: {},
       learnedNegTerms: {},
-      recentTitles: [],
       dna: {
         regiao: "interior-minas-gerais",
         resumo_contrastivo: "",
@@ -657,7 +757,6 @@
       const genreRejections = {};
       const posTerms = {};
       const negTerms = {};
-      const titles = [];
       const now = Date.now();
 
       snap.docs.forEach(d => {
@@ -666,8 +765,6 @@
         const ts = data.timestamp ? Date.parse(data.timestamp) : now;
         const ageDays = Math.max(0, (now - (ts || now)) / (24 * 60 * 60 * 1000));
         const timeDecay = Math.exp(-ageDays / 21);
-
-        if (data.titulo) titles.push(String(data.titulo).toLowerCase());
 
         if (data.tmdb_id) {
           if (data.gesto === "esquerda") {
@@ -710,7 +807,6 @@
       state.genreRejectionCount = genreRejections;
       state.learnedPosTerms = posTerms;
       state.learnedNegTerms = negTerms;
-      state.recentTitles = titles.slice(0, 40);
       saveLocalMemory();
     }
 
@@ -872,6 +968,16 @@
       return `${ritmo} (${genreStr}). ${signalNote}${frictionNote} — ${shortOverview}`;
     }
 
+    function getRejectedGenresParam() {
+      if (state.vibe === "descoberta") return "";
+      const heavilyRejected = Object.entries(state.genreRejectionCount)
+        .filter(([gId, count]) => count >= 3 && (state.genreAffinities[gId] || 0) <= -4)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([gId]) => gId);
+      return heavilyRejected.length > 0 ? `&without_genres=${heavilyRejected.join(",")}` : "";
+    }
+
     async function fetchBatch(keys, { append = false } = {}) {
       const pageA = Math.floor(Math.random() * 18) + 1;
       const pageB = ((pageA + 6) % 18) + 1;
@@ -886,12 +992,14 @@
         genreFilterParam = "&with_genres=28,12,878,35,14";
       }
 
+      const withoutGenresParam = getRejectedGenresParam();
+
       try {
         const [moviesA, moviesB, tvA, tvB] = await Promise.all([
-          fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreFilterParam}&page=${pageA}`).then(r => r.json()),
-          fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=vote_count.desc&page=${pageB}`).then(r => r.json()),
-          fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreFilterParam}&page=${pageA}`).then(r => r.json()),
-          fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=vote_count.desc&page=${pageB}`).then(r => r.json())
+          fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreFilterParam}${withoutGenresParam}&page=${pageA}`).then(r => r.json()),
+          fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${keys.tmdb}&language=pt-BR&sort_by=vote_count.desc${withoutGenresParam}&page=${pageB}`).then(r => r.json()),
+          fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=popularity.desc${genreFilterParam}${withoutGenresParam}&page=${pageA}`).then(r => r.json()),
+          fetch(`https://api.themoviedb.org/3/discover/tv?api_key=${keys.tmdb}&language=pt-BR&sort_by=vote_count.desc${withoutGenresParam}&page=${pageB}`).then(r => r.json())
         ]);
 
         const rawList = [
@@ -930,6 +1038,56 @@
           $("cardInsight").textContent = "Não foi possível carregar novas recomendações agora.";
         }
       }
+    }
+
+    async function loadWatchProviders(item, keys) {
+      const bar = $("watchBar");
+      bar.innerHTML = `<span class="watch-pill muted">📡 Verificando onde assistir (BR)...</span>`;
+      const cacheKey = `${item.media_type || "movie"}_${item.id}`;
+
+      if (state.providersCache[cacheKey]) {
+        renderWatchBar(state.providersCache[cacheKey]);
+        return;
+      }
+
+      if (!keys?.tmdb) {
+        bar.innerHTML = "";
+        return;
+      }
+
+      try {
+        const endpoint = item.media_type === "tv" ? "tv" : "movie";
+        const res = await fetch(`https://api.themoviedb.org/3/${endpoint}/${item.id}/watch/providers?api_key=${keys.tmdb}`).then(r => r.json());
+        const br = res?.results?.BR || {};
+        const flatrate = (br.flatrate || []).map(p => p.provider_name);
+        const free = (br.free || br.ads || []).map(p => `${p.provider_name} (Grátis)`);
+        const rent = (br.rent || br.buy || []).map(p => p.provider_name);
+
+        const info = { flatrate, free, rent };
+        state.providersCache[cacheKey] = info;
+        renderWatchBar(info);
+      } catch {
+        bar.innerHTML = "";
+      }
+    }
+
+    function renderWatchBar(info) {
+      const bar = $("watchBar");
+      if (!info) {
+        bar.innerHTML = "";
+        return;
+      }
+      const streamList = Array.from(new Set([...(info.flatrate || []), ...(info.free || [])])).slice(0, 3);
+      if (streamList.length > 0) {
+        bar.innerHTML = streamList.map(name => `<span class="watch-pill">📺 ${name}</span>`).join("");
+        return;
+      }
+      const rentList = Array.from(new Set(info.rent || [])).slice(0, 2);
+      if (rentList.length > 0) {
+        bar.innerHTML = `<span class="watch-pill muted">🎟️ Aluguel/Compra: ${rentList.join(", ")}</span>`;
+        return;
+      }
+      bar.innerHTML = `<span class="watch-pill muted">📡 Sem streaming BR listado no TMDB</span>`;
     }
 
     function applyTrailerEmbed(videoKey, withSound) {
@@ -1088,6 +1246,7 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       $("cardInsight").innerHTML = "🔍 Analisando ritmo, nuances e perfil...";
       $("cardProbe").style.display = "none";
 
+      loadWatchProviders(item, keys);
       loadAutoTrailer(item, keys);
 
       if (keys?.gemini) {
@@ -1110,29 +1269,15 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       return "retencao_alta";
     }
 
-    async function handleSwipe(gesture) {
-      if (state.isBusy) return;
-      const item = state.queue[state.currentIndex];
-      if (!item) return;
-
-      holdControlsBriefly();
-
-      $("cardTrailer").src = "";
-      $("mediaBox").classList.remove("playing");
-      $("btnAudioToggle").style.display = "none";
-
-      const elapsedMs = Math.max(0, Date.now() - state.cardShownAt);
-      const retentionBand = classifyRetention(elapsedMs);
-
+    function applyInteractionToState(item, gesture, { elapsedMs = 15000, retentionBand = "retencao_alta", consumeMode = null, season = null } = {}) {
       const weights = { direita: 2.0, cima: 5.0, esquerda: -0.5, baixo: -4.0 };
-      const isProbe = $("cardProbe").style.display !== "none";
       const mType = item.media_type === "tv" ? "tv" : "movie";
       const genres = item.genre_ids || [];
       const key = `${mType}_${item.id}`;
 
-      let delta = weights[gesture];
-      if (mType === "tv" && state.consumeMode === "abandonada") delta -= 3;
-      if (mType === "tv" && state.consumeMode === "maratona") delta += 1.5;
+      let delta = weights[gesture] ?? 2.0;
+      if (mType === "tv" && consumeMode === "abandonada") delta -= 3;
+      if (mType === "tv" && consumeMode === "maratona") delta += 1.5;
       if (retentionBand === "retencao_alta") delta += 1.2;
       if (retentionBand === "pulo_rapido" && (gesture === "baixo" || gesture === "esquerda")) delta -= 1.0;
 
@@ -1158,33 +1303,53 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
       }
       saveLocalMemory();
 
-      // Reordena os cartões restantes imediatamente com o novo sinal
       const head = state.queue.slice(0, state.currentIndex + 1);
       const tail = state.queue.slice(state.currentIndex + 1).filter(isItemAvailable);
       tail.forEach((cand, idx) => scoreCandidate(cand, idx));
       tail.sort((a, b) => b._matchPct - a._matchPct);
       state.queue = [...head, ...tail];
 
-      const payload = {
+      return {
         tmdb_id: item.id,
         titulo: item.title || item.name,
-        media_type: item.media_type,
+        media_type: mType,
         vibe_momento: state.vibeLabel,
         descoberta_serendipity: Boolean(item._isDiscovery),
         generos: genres,
         match_score: item._matchPct || null,
         gesto: gesture,
-        peso: weights[gesture],
+        peso: weights[gesture] ?? 2.0,
         tempo_exposicao_ms: elapsedMs,
         faixa_retencao: retentionBand,
         teve_trailer_auto: Boolean(state.currentTrailerKey),
         snooze_ate: gesture === "esquerda" ? new Date(Date.now() + SNOOZE_MS).toISOString() : null,
         regiao: state.dna.regiao,
-        sonda_quarentena_ativa: isProbe,
-        temporada_atual: item.media_type === "tv" ? state.season : null,
-        modo_consumo: item.media_type === "tv" ? state.consumeMode : null,
+        sonda_quarentena_ativa: $("cardProbe").style.display !== "none",
+        temporada_atual: mType === "tv" ? season : null,
+        modo_consumo: mType === "tv" ? consumeMode : null,
         timestamp: new Date().toISOString()
       };
+    }
+
+    async function handleSwipe(gesture) {
+      if (state.isBusy) return;
+      const item = state.queue[state.currentIndex];
+      if (!item) return;
+
+      holdControlsBriefly();
+
+      $("cardTrailer").src = "";
+      $("mediaBox").classList.remove("playing");
+      $("btnAudioToggle").style.display = "none";
+
+      const elapsedMs = Math.max(0, Date.now() - state.cardShownAt);
+      const retentionBand = classifyRetention(elapsedMs);
+      const payload = applyInteractionToState(item, gesture, {
+        elapsedMs,
+        retentionBand,
+        consumeMode: item.media_type === "tv" ? state.consumeMode : null,
+        season: item.media_type === "tv" ? state.season : null
+      });
 
       const card = $("swipeCard");
       card.style.opacity = "0.25";
@@ -1238,6 +1403,79 @@ Regra para alerta_grave: marque true APENAS se houver caso jurídico hediondo de
 
       return `Leitura local ponderada${retNote}: maior afinidade com ${likedStr}, reduzindo peso para ${avoidedStr}.`;
     }
+
+    /* Registro Rápido de Obras já Vistas / Maratonadas */
+    $("btnQuickLog").addEventListener("click", () => {
+      state.selectedQuickItem = null;
+      $("quickSearchResults").innerHTML = "";
+      $("quickSeriesField").style.display = "none";
+      $("quickLogModal").classList.add("open");
+    });
+
+    $("btnCloseQuickLog").addEventListener("click", () => $("quickLogModal").classList.remove("open"));
+
+    $("btnDoQuickSearch").addEventListener("click", async () => {
+      const keys = getKeys();
+      const term = $("inQuickSearch").value.trim();
+      if (!keys?.tmdb || !term) return;
+
+      const box = $("quickSearchResults");
+      box.innerHTML = `<div class="search-item">Buscando "${term}" no TMDB...</div>`;
+      try {
+        const res = await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${keys.tmdb}&language=pt-BR&query=${encodeURIComponent(term)}`).then(r => r.json());
+        const items = (res.results || []).filter(x => x.media_type === "movie" || x.media_type === "tv").slice(0, 6);
+        if (items.length === 0) {
+          box.innerHTML = `<div class="search-item">Nenhum resultado encontrado.</div>`;
+          return;
+        }
+        box.innerHTML = "";
+        items.forEach(it => {
+          const yr = (it.release_date || it.first_air_date || "").slice(0, 4);
+          const row = document.createElement("div");
+          row.className = "search-item";
+          row.innerHTML = `<span><strong>${it.title || it.name}</strong> (${yr})</span><small>${it.media_type === "tv" ? "Série" : "Filme"}</small>`;
+          row.addEventListener("click", () => {
+            document.querySelectorAll(".search-item").forEach(el => el.classList.remove("selected"));
+            row.classList.add("selected");
+            state.selectedQuickItem = it;
+            $("quickSeriesField").style.display = it.media_type === "tv" ? "block" : "none";
+          });
+          box.appendChild(row);
+        });
+      } catch {
+        box.innerHTML = `<div class="search-item">Erro ao buscar no TMDB.</div>`;
+      }
+    });
+
+    $("btnSaveQuickLog").addEventListener("click", async () => {
+      const it = state.selectedQuickItem;
+      if (!it) {
+        alert("Busque e toque em um título da lista primeiro.");
+        return;
+      }
+      const gesture = $("inQuickGesture").value;
+      const consume = it.media_type === "tv" ? $("inQuickConsume").value : null;
+      const payload = applyInteractionToState(it, gesture, {
+        elapsedMs: 25000,
+        retentionBand: "retencao_alta",
+        consumeMode: consume,
+        season: it.media_type === "tv" ? 1 : null
+      });
+      payload.registro_manual = true;
+
+      if (db) {
+        try {
+          await addDoc(collection(db, "interacoes"), payload);
+        } catch {}
+      }
+
+      $("quickLogModal").classList.remove("open");
+      $("statusLine").textContent = `DNA reforçado com: ${payload.titulo}`;
+      if (state.queue[state.currentIndex]) {
+        scoreCandidate(state.queue[state.currentIndex], 0);
+        $("cardMatch").textContent = `Match ${state.queue[state.currentIndex]._matchPct || 75}%`;
+      }
+    });
 
     $("btnAudioToggle").addEventListener("click", () => {
       if (!state.currentTrailerKey) return;
@@ -1380,6 +1618,7 @@ Responda APENAS em JSON válido neste formato exato:
     });
 
     $("btnConfig").addEventListener("click", () => $("configModal").classList.add("open"));
+    $("btnCloseConfig").addEventListener("click", () => $("configModal").classList.remove("open"));
 
     $("btnSaveConfig").addEventListener("click", async () => {
       try {
