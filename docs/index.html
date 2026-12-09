@@ -607,6 +607,30 @@
       "outras", "mesmo", "mesma", "cada", "todo", "toda", "todos", "todas"
     ]);
 
+    const ATTRIBUTE_RULES = {
+      epoca: {
+        futuro: ["futuro", "futurista", "cyber", "android", "robo", "robos", "ia ", "inteligencia artificial", "pos-apocal", "distop", "espaco", "espacial", "galaxia", "planeta", "alien"],
+        passado_historico: ["seculo", "medieval", "imperio", "guerra mundial", "antigo", "vitorian", "renasc", "reino", "coroa", "colonial", "histor"],
+        anos_80_90: ["anos 80", "anos 90", "80s", "90s", "fita cassete", "fliperama", "arcade", "nostalg"],
+        contemporaneo: ["hoje", "atual", "cidade", "metropole", "escritorio", "apartamento", "rua", "jovem", "universidad"]
+      },
+      clima_visual: {
+        vibrante_neon: ["neon", "noturno", "noite", "luzes", "eletric", "subterraneo", "clube", "rave"],
+        solar_leve: ["sol", "praia", "verao", "colorid", "ensolarad", "ilha", "costa", "ferias", "leve"],
+        sombrio_tenso: ["escuro", "sombri", "sombra", "nevoa", "chuv", "noite", "ocult", "misterio", "crime", "sangu"],
+        sobrio_realista: ["realista", "cru", "cotidian", "simples", "direto", "document", "bastidor"]
+      },
+      som_ritmo: {
+        ritmo_rapido: ["acao", "adrenalina", "perseguicao", "luta", "missao", "explos", "fuga", "veloz", "rapido", "tiroteio"],
+        ritmo_lento: ["lento", "arrastad", "contemplat", "silencio", "pausad", "reflexiv", "demorado", "longo"],
+        comedia_leve: ["comedia", "humor", "engracad", "ironia", "sarcasmo", "piada", "divertid", "trapalha"]
+      },
+      producao: {
+        efeito_pratico: ["duble", "pratico", "maquiagem", "protese", "fisic", "carro", "moto", "stunt", "ao vivo"],
+        efeito_digital: ["magia", "feitico", "dragao", "monstro", "super", "heroi", "vilao", "cgi", "efeitos especiais", "animacao"]
+      }
+    };
+
     let db = null;
     let unlockTimer = null;
 
@@ -630,6 +654,7 @@
       genreAffinities: {},
       genreRejectionCount: {},
       mediaAffinities: { movie: 0, tv: 0 },
+      attributeAffinities: {},
       learnedPosTerms: {},
       learnedNegTerms: {},
       forumFrictionTerms: new Set(),
@@ -666,6 +691,76 @@
         .replace(/[^a-z0-9\s-]/g, " ")
         .split(/[\s-]+/)
         .filter(w => w.length >= 4 && !STOPWORDS.has(w));
+    }
+
+    function extractTableRow(item) {
+      const texto = normalizePlain(`${item.title || item.name || ""} ${item.overview || ""}`);
+      const genres = item.genre_ids || [];
+      const row = {
+        titulo: item.title || item.name || "",
+        ano: (item.release_date || item.first_air_date || "").slice(0, 4),
+        epoca: [],
+        clima_visual: [],
+        som_ritmo: [],
+        producao: []
+      };
+
+      for (const [col, buckets] of Object.entries(ATTRIBUTE_RULES)) {
+        for (const [tag, keywords] of Object.entries(buckets)) {
+          if (keywords.some(k => texto.includes(k))) {
+            row[col].push(tag);
+          }
+        }
+      }
+
+      if (genres.some(g => [28, 12, 10759].includes(g)) && !row.som_ritmo.includes("ritmo_rapido")) {
+        row.som_ritmo.push("ritmo_rapido");
+      }
+      if (genres.some(g => [35, 10751].includes(g)) && !row.som_ritmo.includes("comedia_leve")) {
+        row.som_ritmo.push("comedia_leve");
+      }
+      if (genres.includes(16) && !row.producao.includes("efeito_digital")) {
+        row.producao.push("efeito_digital");
+      }
+      if (genres.some(g => [878, 14, 10765].includes(g)) && row.epoca.length === 0) {
+        row.epoca.push(genres.includes(878) ? "futuro" : "passado_historico");
+      }
+      if (genres.includes(36) && !row.epoca.includes("passado_historico")) {
+        row.epoca.push("passado_historico");
+      }
+      if (genres.some(g => [27, 53, 80, 9648].includes(g)) && !row.clima_visual.includes("sombrio_tenso")) {
+        row.clima_visual.push("sombrio_tenso");
+      }
+
+      return row;
+    }
+
+    function getActiveTableTags(row) {
+      return [
+        ...(row.epoca || []).map(t => `epoca:${t}`),
+        ...(row.clima_visual || []).map(t => `clima:${t}`),
+        ...(row.som_ritmo || []).map(t => `ritmo:${t}`),
+        ...(row.producao || []).map(t => `prod:${t}`)
+      ];
+    }
+
+    function formatReadableTag(fullTag) {
+      const labels = {
+        "epoca:futuro": "Futuro/Sci-Fi",
+        "epoca:passado_historico": "Época/Histórico",
+        "epoca:anos_80_90": "Anos 80/90",
+        "epoca:contemporaneo": "Atual",
+        "clima:vibrante_neon": "Luzes/Noturno",
+        "clima:solar_leve": "Solar/Leve",
+        "clima:sombrio_tenso": "Tenso/Sombrio",
+        "clima:sobrio_realista": "Direto/Realista",
+        "ritmo:ritmo_rapido": "Ritmo Rápido",
+        "ritmo:ritmo_lento": "Ritmo Lento",
+        "ritmo:comedia_leve": "Tom Leve",
+        "prod:efeito_pratico": "Físico/Prático",
+        "prod:efeito_digital": "Efeitos/Fantasia"
+      };
+      return labels[fullTag] || fullTag;
     }
 
     function absorbForumFrictionSignals(signals) {
@@ -834,6 +929,7 @@
             mediaAffinities: state.mediaAffinities,
             genreAffinities: state.genreAffinities,
             genreRejectionCount: state.genreRejectionCount,
+            attributeAffinities: state.attributeAffinities,
             learnedPosTerms: compactPosTerms,
             learnedNegTerms: compactNegTerms,
             blockedIds: recentBlocked,
@@ -869,8 +965,9 @@
           if (data.vetor_local.mediaAffinities) state.mediaAffinities = { ...state.mediaAffinities, ...data.vetor_local.mediaAffinities };
           if (data.vetor_local.genreAffinities) state.genreAffinities = { ...data.vetor_local.genreAffinities };
           if (data.vetor_local.genreRejectionCount) state.genreRejectionCount = { ...data.vetor_local.genreRejectionCount };
+          if (data.vetor_local.attributeAffinities) state.attributeAffinities = { ...data.vetor_local.attributeAffinities };
           if (data.vetor_local.learnedPosTerms) state.learnedPosTerms = { ...data.vetor_local.learnedPosTerms };
-          if (data.vetor_local.learnedNegTerms) state.learnedNegTerms = { ...data.learnedNegTerms, ...state.learnedNegTerms };
+          if (data.vetor_local.learnedNegTerms) state.learnedNegTerms = { ...data.vetor_local.learnedNegTerms, ...state.learnedNegTerms };
           if (Array.isArray(data.vetor_local.blockedIds)) {
             data.vetor_local.blockedIds.forEach(id => state.blockedIds.add(id));
           }
@@ -902,6 +999,7 @@
       const mediaScores = { movie: 0, tv: 0 };
       const genreScores = {};
       const genreRejections = {};
+      const attrScores = {};
       const posTerms = {};
       const negTerms = {};
       const now = Date.now();
@@ -941,6 +1039,12 @@
           });
         }
 
+        if (Array.isArray(data.atributos_tabela)) {
+          data.atributos_tabela.forEach(tag => {
+            attrScores[tag] = (attrScores[tag] || 0) + delta * 0.75;
+          });
+        }
+
         const tokens = tokenizeText(data.titulo);
         if (delta > 0) {
           tokens.forEach(t => { posTerms[t] = (posTerms[t] || 0) + delta * 0.35; });
@@ -952,6 +1056,7 @@
       state.mediaAffinities = mediaScores;
       state.genreAffinities = genreScores;
       state.genreRejectionCount = genreRejections;
+      state.attributeAffinities = attrScores;
       state.learnedPosTerms = posTerms;
       state.learnedNegTerms = negTerms;
       saveLocalMemory();
@@ -980,17 +1085,21 @@
       let score = 58;
       const reasons = [];
       const scale = getHistoryScaleFactor();
+      const tableRow = extractTableRow(item);
+      const activeTags = getActiveTableTags(tableRow);
+      item._tableRow = tableRow;
+      item._tableTags = activeTags;
 
       const rating = Number(item.vote_average) || 0;
       const ratingAdj = Math.min(15, Math.max(-10, (rating - 6.3) * 5.2));
       score += ratingAdj;
-      if (rating >= 7.3) reasons.push(`nota forte (${rating.toFixed(1)})`);
+      if (rating >= 7.3) reasons.push(`nota ${rating.toFixed(1)}`);
 
       const mType = item.media_type === "tv" ? "tv" : "movie";
       const mediaDelta = state.mediaAffinities[mType] || 0;
       const mediaAdj = Math.max(-14, Math.min(14, mediaDelta * 0.55 * scale));
       score += mediaAdj;
-      if (mediaAdj >= 3.5) reasons.push(mType === "tv" ? "afinidade com séries" : "afinidade com filmes");
+      if (mediaAdj >= 3.5) reasons.push(mType === "tv" ? "séries em alta" : "filmes em alta");
       if (mediaAdj <= -4.5) reasons.push(mType === "tv" ? "cautela com séries" : "cautela com filmes");
 
       const genres = item.genre_ids || [];
@@ -1012,7 +1121,22 @@
       const genreAdj = Math.max(-14, Math.min(16, normalizedGenreSum * 1.35 * scale));
       score += genreAdj - rejectionPenalty;
       if (matchedPosGenres.length > 0) {
-        reasons.push(`gêneros em alta: ${matchedPosGenres.slice(0, 2).join(", ")}`);
+        reasons.push(matchedPosGenres.slice(0, 2).join(", "));
+      }
+
+      let tableCrossScore = 0;
+      const crossPosTags = [];
+      const crossNegTags = [];
+      activeTags.forEach(tag => {
+        const tVal = state.attributeAffinities[tag] || 0;
+        tableCrossScore += tVal;
+        if (tVal >= 2.2) crossPosTags.push(formatReadableTag(tag));
+        if (tVal <= -2.2) crossNegTags.push(formatReadableTag(tag));
+      });
+      const tableAdj = Math.max(-12, Math.min(14, (tableCrossScore / Math.max(1, activeTags.length)) * 2.1 * scale));
+      score += tableAdj;
+      if (crossPosTags.length > 0) {
+        reasons.push(`cruzamento: ${crossPosTags.slice(0, 2).join(" + ")}`);
       }
 
       const rawText = `${item.title || item.name || ""} ${item.overview || ""}`;
@@ -1028,23 +1152,15 @@
 
       const locDelta = computeLocationWeight(item);
       score += locDelta;
-      if (locDelta >= 4) reasons.push("sintonia local/regional");
-
-      const dynamicPos = [
-        "acao", "aventura", "ficcao", "sci-fi", "futuro", "espaco", "heroi",
-        "humor", "comedia", "ironia", "dupla", "sobreviv", "missao", "adrenalina"
-      ];
-      const posHits = dynamicPos.filter(k => texto.includes(k)).length;
-      score += Math.min(12, posHits * 2.2);
-      if (posHits >= 2) reasons.push("ritmo e dinâmica");
+      if (locDelta >= 4) reasons.push("sintonia local");
 
       let vibeAdj = 0;
       if (state.vibe === "impacto") {
         if (genres.some(g => [28, 12, 878, 10759, 10765].includes(g))) vibeAdj += 9;
-        if (texto.includes("acao") || texto.includes("missao") || texto.includes("futuro") || texto.includes("batalha")) vibeAdj += 5;
+        if (activeTags.includes("ritmo:ritmo_rapido") || activeTags.includes("epoca:futuro")) vibeAdj += 5;
       } else if (state.vibe === "leve") {
         if (genres.some(g => [35, 16, 10751].includes(g))) vibeAdj += 10;
-        if (texto.includes("comedia") || texto.includes("humor") || texto.includes("aventura")) vibeAdj += 5;
+        if (activeTags.includes("ritmo:comedia_leve") || activeTags.includes("clima:solar_leve")) vibeAdj += 5;
       } else if (state.vibe === "descoberta") {
         if (rating >= 7.0 && !genres.includes(28)) vibeAdj += 7;
         item._isDiscovery = true;
@@ -1054,7 +1170,7 @@
       const negTerms = getNegativeKeywordsFromDNA();
       const negHits = negTerms.filter(k => texto.includes(k)).length;
       const negWeight = state.vibe === "descoberta" ? 2.0 : 4.0;
-      const negPenalty = Math.min(22, negHits * negWeight);
+      const negPenalty = Math.min(22, negHits * negWeight + (crossNegTags.length > 0 ? 4 : 0));
       score -= negPenalty;
 
       const deterministicTieBreaker = ((indexOffset % 3) - 1) * 0.4;
@@ -1063,7 +1179,7 @@
       item._scoreBreakdown = {
         reasons,
         vibeAdj,
-        hasNegativeFriction: negPenalty >= 6 || rejectionPenalty >= 4
+        hasNegativeFriction: negPenalty >= 6 || rejectionPenalty >= 4 || crossNegTags.length > 0
       };
       return clamped;
     }
@@ -1101,34 +1217,25 @@
     }
 
     function buildSmartLocalInsight(item) {
-      const genres = (item.genre_ids || []).map(id => GENRE_NAMES[id]).filter(Boolean).slice(0, 2);
-      const genreStr = genres.length > 0 ? genres.join(" • ") : "Mix Sortido";
-      const texto = normalizePlain(`${item.title || item.name || ""} ${item.overview || ""}`);
-
-      let ritmo = "Narrativa envolvente";
-      if (texto.includes("acao") || texto.includes("missao") || texto.includes("futuro") || texto.includes("aventura")) {
-        ritmo = "Ritmo ágil e dinâmico";
-      } else if (texto.includes("comedia") || texto.includes("humor")) {
-        ritmo = "Tom leve e direto";
-      } else if (texto.includes("misterio") || texto.includes("crime") || texto.includes("segredo")) {
-        ritmo = "Tensão e mistério";
-      }
+      const row = item._tableRow || extractTableRow(item);
+      const tags = (item._tableTags || []).map(formatReadableTag).slice(0, 3);
+      const tagStr = tags.length > 0 ? tags.join(" • ") : "Mix geral";
 
       const breakdown = item._scoreBreakdown || { reasons: [], vibeAdj: 0, hasNegativeFriction: false };
       const vibeNote = state.vibe !== "auto" && breakdown.vibeAdj > 0
-        ? ` Alinhado à vibe ${state.vibeLabel}.`
+        ? ` Bate com ${state.vibeLabel}.`
         : "";
       const signalNote = breakdown.reasons.length > 0
-        ? `Sinais: ${breakdown.reasons.slice(0, 2).join(" + ")}.`
-        : `Equilíbrio entre nota e variedade.`;
+        ? `Cruzamento: ${breakdown.reasons.slice(0, 2).join(" | ")}.`
+        : `Equilíbrio entre nota e perfil.`;
       const frictionNote = breakdown.hasNegativeFriction
-        ? " Atenção: há sinais de possível atrito no seu perfil."
+        ? " Ponto de atenção: há sinais de atrito com o que você costuma evitar."
         : "";
 
       const sinopse = (item.overview || "").trim();
-      const shortOverview = sinopse.length > 125 ? `${sinopse.slice(0, 122)}...` : (sinopse || "Sinopse indisponível no momento.");
+      const shortOverview = sinopse.length > 115 ? `${sinopse.slice(0, 112)}...` : (sinopse || "Sinopse indisponível no momento.");
 
-      return `${ritmo} (${genreStr}).${vibeNote} ${signalNote}${frictionNote} — ${shortOverview}`;
+      return `[${tagStr}].${vibeNote} ${signalNote}${frictionNote} — ${shortOverview}`;
     }
 
     function getRejectedGenresParam() {
@@ -1430,7 +1537,7 @@ Regras:
         $("seriesControls").style.display = "none";
       }
 
-      $("cardInsight").innerHTML = "🔍 Analisando fóruns, atritos e perfil...";
+      $("cardInsight").innerHTML = "🔍 Cruzando atributos, ritmo e perfil...";
       $("cardProbe").style.display = "none";
 
       loadWatchProviders(item, keys);
@@ -1461,6 +1568,8 @@ Regras:
       const mType = item.media_type === "tv" ? "tv" : "movie";
       const genres = item.genre_ids || [];
       const key = `${mType}_${item.id}`;
+      const row = item._tableRow || extractTableRow(item);
+      const activeTags = getActiveTableTags(row);
 
       let delta = weights[gesture] ?? 2.0;
       if (mType === "tv" && consumeMode === "abandonada") delta -= 3;
@@ -1474,6 +1583,10 @@ Regras:
         if (gesture === "baixo" || (gesture === "esquerda" && retentionBand === "pulo_rapido")) {
           state.genreRejectionCount[gId] = (state.genreRejectionCount[gId] || 0) + 1;
         }
+      });
+
+      activeTags.forEach(tag => {
+        state.attributeAffinities[tag] = (state.attributeAffinities[tag] || 0) + delta * 0.75;
       });
 
       const tokens = tokenizeText(`${item.title || item.name || ""} ${item.overview || ""}`);
@@ -1498,6 +1611,7 @@ Regras:
         vibe_momento: state.vibeLabel,
         descoberta_serendipity: Boolean(item._isDiscovery),
         generos: genres,
+        atributos_tabela: activeTags,
         match_score: item._matchPct || null,
         gesto: gesture,
         peso: weights[gesture] ?? 2.0,
@@ -1557,6 +1671,7 @@ Regras:
     function runLocalDnaCalibration(hist) {
       const genreTotals = {};
       const rejectedGenres = {};
+      const attrTotals = {};
       let highRetentionCount = 0;
 
       hist.forEach(h => {
@@ -1570,17 +1685,27 @@ Regras:
             }
           });
         }
+        if (Array.isArray(h.atributos_tabela)) {
+          h.atributos_tabela.forEach(tag => {
+            attrTotals[tag] = (attrTotals[tag] || 0) + w;
+          });
+        }
       });
 
       const sorted = Object.entries(genreTotals).sort((a, b) => b[1] - a[1]);
-      const topLiked = sorted.filter(([, v]) => v > 0).slice(0, 3).map(([g]) => GENRE_NAMES[g]).filter(Boolean);
+      const topLiked = sorted.filter(([, v]) => v > 0).slice(0, 2).map(([g]) => GENRE_NAMES[g]).filter(Boolean);
+      const topAttr = Object.entries(attrTotals)
+        .filter(([, v]) => v > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 2)
+        .map(([tag]) => formatReadableTag(tag));
       const topAvoided = Object.entries(rejectedGenres)
         .sort((a, b) => b[1] - a[1])
-        .slice(0, 3)
+        .slice(0, 2)
         .map(([g]) => GENRE_NAMES[g])
         .filter(Boolean);
 
-      const likedStr = topLiked.length ? topLiked.join(", ") : "ritmo dinâmico e ação";
+      const likedStr = [...topLiked, ...topAttr].slice(0, 3).join(", ") || "ritmo dinâmico";
       const avoidedStr = topAvoided.length ? topAvoided.join(", ") : "títulos que geram rejeição ou pulo rápido";
       const retNote = highRetentionCount > 0 ? ` (${highRetentionCount} com retenção alta)` : "";
 
