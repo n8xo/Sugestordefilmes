@@ -620,11 +620,16 @@
         .replace(/'/g, "&#39;");
     }
 
-    function tokenizeText(str) {
+    function normalizePlain(str) {
       return String(str || "")
         .toLowerCase()
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
+        .trim();
+    }
+
+    function tokenizeText(str) {
+      return normalizePlain(str)
         .replace(/[^a-z0-9\s-]/g, " ")
         .split(/[\s-]+/)
         .filter(w => w.length >= 4 && !STOPWORDS.has(w));
@@ -633,25 +638,32 @@
     function absorbForumFrictionSignals(signals) {
       if (!Array.isArray(signals)) return;
       signals.forEach(raw => {
-        const clean = String(raw || "").trim().toLowerCase();
-        if (!clean) return;
+        const clean = normalizePlain(raw);
+        if (!clean || clean.length < 3) return;
         state.forumFrictionTerms.add(clean);
         tokenizeText(clean).forEach(tok => {
-          state.learnedNegTerms[tok] = (state.learnedNegTerms[tok] || 0) + 1.5;
+          state.learnedNegTerms[tok] = (state.learnedNegTerms[tok] || 0) + 1.4;
         });
       });
     }
 
     function computeLocationWeight(item) {
-      const reg = String(state.dna.regiao || "").toLowerCase();
+      const reg = normalizePlain(state.dna.regiao);
       if (!reg) return 0;
-      const isBrRegion = reg.includes("minas") || reg.includes("brasil") || reg.includes("br");
+      const isBrRegion = reg.includes("minas") || reg.includes("brasil") || reg === "br";
       let delta = 0;
       if (isBrRegion) {
-        if (item.original_language === "pt") delta += 5;
-        if (Array.isArray(item.origin_country) && item.origin_country.includes("BR")) delta += 4;
+        if (item.original_language === "pt") delta += 4;
+        if (Array.isArray(item.origin_country) && item.origin_country.includes("BR")) delta += 3;
       }
-      return Math.max(-8, Math.min(8, delta));
+      return Math.max(-6, Math.min(6, delta));
+    }
+
+    function getHistoryScaleFactor() {
+      const totalVotes = Object.values(state.genreRejectionCount).reduce((acc, v) => acc + v, 0)
+        + Math.abs(state.mediaAffinities.movie || 0) * 0.25
+        + Math.abs(state.mediaAffinities.tv || 0) * 0.25;
+      return 1 / (1 + Math.max(0, totalVotes - 8) * 0.04);
     }
 
     function loadAiCooldown() {
@@ -890,14 +902,14 @@
 
     function getNegativeKeywordsFromDNA() {
       const defaults = [
-        "melanc", "luto", "solit", "contemplat", "lento", "poético", "existencial",
-        "psicológico", "obsess", "paranoia", "novela", "família em crise", "talk show", "auditório"
+        "melanc", "luto", "solit", "contemplat", "lento", "poetico", "existencial",
+        "psicologico", "obsess", "paranoia", "novela", "familia em crise", "talk show", "auditorio"
       ];
       const fromList = Array.isArray(state.dna.padroes_negativos)
-        ? state.dna.padroes_negativos.map(s => String(s).toLowerCase().trim()).filter(Boolean)
+        ? state.dna.padroes_negativos.map(s => normalizePlain(s)).filter(Boolean)
         : [];
-      const fromForum = Array.from(state.forumFrictionTerms || []);
-      const resumo = (state.dna.resumo_contrastivo || "").toLowerCase();
+      const fromForum = Array.from(state.forumFrictionTerms || []).map(s => normalizePlain(s)).filter(Boolean);
+      const resumo = normalizePlain(state.dna.resumo_contrastivo);
       const extra = [];
       if (resumo.includes("investig")) extra.push("investig");
       if (resumo.includes("lenta") || resumo.includes("lentos")) extra.push("lento", "arrastad");
@@ -907,86 +919,93 @@
     }
 
     function scoreCandidate(item, indexOffset = 0) {
-      let score = 56;
+      let score = 58;
       const reasons = [];
+      const scale = getHistoryScaleFactor();
 
       const rating = Number(item.vote_average) || 0;
-      const ratingAdj = Math.min(16, Math.max(-10, (rating - 6.3) * 5.5));
+      const ratingAdj = Math.min(15, Math.max(-10, (rating - 6.3) * 5.2));
       score += ratingAdj;
       if (rating >= 7.3) reasons.push(`nota forte (${rating.toFixed(1)})`);
 
       const mType = item.media_type === "tv" ? "tv" : "movie";
       const mediaDelta = state.mediaAffinities[mType] || 0;
-      const mediaAdj = Math.max(-16, Math.min(16, mediaDelta * 0.65));
+      const mediaAdj = Math.max(-14, Math.min(14, mediaDelta * 0.55 * scale));
       score += mediaAdj;
-      if (mediaAdj >= 4) reasons.push(mType === "tv" ? "afinidade com séries" : "afinidade com filmes");
-      if (mediaAdj <= -5) reasons.push(mType === "tv" ? "sinal cauteloso p/ séries" : "sinal cauteloso p/ filmes");
+      if (mediaAdj >= 3.5) reasons.push(mType === "tv" ? "afinidade com séries" : "afinidade com filmes");
+      if (mediaAdj <= -4.5) reasons.push(mType === "tv" ? "cautela com séries" : "cautela com filmes");
 
       const genres = item.genre_ids || [];
-      let genreDelta = 0;
+      let normalizedGenreSum = 0;
       let rejectionPenalty = 0;
       const matchedPosGenres = [];
+      const gCount = Math.max(1, genres.length);
+
       genres.forEach(gId => {
         const gScore = state.genreAffinities[gId] || 0;
-        genreDelta += gScore;
+        normalizedGenreSum += gScore / gCount;
         if (gScore >= 3 && GENRE_NAMES[gId]) matchedPosGenres.push(GENRE_NAMES[gId]);
         const rejCount = state.genreRejectionCount[gId] || 0;
-        if (rejCount >= 2) {
-          rejectionPenalty += Math.min(12, rejCount * 2.2);
+        if (rejCount >= 3 && gScore < 0) {
+          rejectionPenalty += Math.min(10, (rejCount - 2) * 2.0 * scale);
         }
       });
-      score += Math.max(-15, Math.min(18, genreDelta * 0.55));
-      score -= rejectionPenalty;
+
+      const genreAdj = Math.max(-14, Math.min(16, normalizedGenreSum * 1.35 * scale));
+      score += genreAdj - rejectionPenalty;
       if (matchedPosGenres.length > 0) {
         reasons.push(`gêneros em alta: ${matchedPosGenres.slice(0, 2).join(", ")}`);
       }
 
       const rawText = `${item.title || item.name || ""} ${item.overview || ""}`;
-      const texto = rawText.toLowerCase();
+      const texto = normalizePlain(rawText);
       const itemTokens = tokenizeText(rawText);
 
       let lexicalBoost = 0;
       itemTokens.forEach(tok => {
-        if (state.learnedPosTerms[tok]) lexicalBoost += Math.min(3.5, state.learnedPosTerms[tok] * 0.45);
-        if (state.learnedNegTerms[tok]) lexicalBoost -= Math.min(4.5, state.learnedNegTerms[tok] * 0.5);
+        if (state.learnedPosTerms[tok]) lexicalBoost += Math.min(3.0, state.learnedPosTerms[tok] * 0.4);
+        if (state.learnedNegTerms[tok]) lexicalBoost -= Math.min(4.0, state.learnedNegTerms[tok] * 0.45);
       });
-      score += Math.max(-12, Math.min(12, lexicalBoost));
+      score += Math.max(-10, Math.min(10, lexicalBoost));
 
       const locDelta = computeLocationWeight(item);
       score += locDelta;
       if (locDelta >= 4) reasons.push("sintonia local/regional");
 
       const dynamicPos = [
-        "ação", "aventura", "ficção", "sci-fi", "futuro", "espaço", "herói",
-        "humor", "comédia", "ironia", "dupla", "sobreviv", "missão", "adrenalina"
+        "acao", "aventura", "ficcao", "sci-fi", "futuro", "espaco", "heroi",
+        "humor", "comedia", "ironia", "dupla", "sobreviv", "missao", "adrenalina"
       ];
       const posHits = dynamicPos.filter(k => texto.includes(k)).length;
-      score += Math.min(15, posHits * 2.6);
-      if (posHits >= 2) reasons.push("ritmo/ação em destaque");
+      score += Math.min(12, posHits * 2.2);
+      if (posHits >= 2) reasons.push("ritmo e dinâmica");
 
+      let vibeAdj = 0;
       if (state.vibe === "impacto") {
-        if (genres.some(g => [28, 12, 878, 10759, 10765].includes(g))) score += 10;
-        if (texto.includes("ação") || texto.includes("missão") || texto.includes("futuro") || texto.includes("batalha")) score += 6;
+        if (genres.some(g => [28, 12, 878, 10759, 10765].includes(g))) vibeAdj += 9;
+        if (texto.includes("acao") || texto.includes("missao") || texto.includes("futuro") || texto.includes("batalha")) vibeAdj += 5;
       } else if (state.vibe === "leve") {
-        if (genres.some(g => [35, 16, 10751].includes(g))) score += 11;
-        if (texto.includes("comédia") || texto.includes("humor") || texto.includes("aventura")) score += 6;
+        if (genres.some(g => [35, 16, 10751].includes(g))) vibeAdj += 10;
+        if (texto.includes("comedia") || texto.includes("humor") || texto.includes("aventura")) vibeAdj += 5;
       } else if (state.vibe === "descoberta") {
-        if (rating >= 7.0 && !genres.includes(28)) score += 8;
+        if (rating >= 7.0 && !genres.includes(28)) vibeAdj += 7;
         item._isDiscovery = true;
       }
+      score += vibeAdj;
 
       const negTerms = getNegativeKeywordsFromDNA();
       const negHits = negTerms.filter(k => texto.includes(k)).length;
-      const negWeight = state.vibe === "descoberta" ? 2.5 : 4.5;
-      const negPenalty = Math.min(26, negHits * negWeight);
+      const negWeight = state.vibe === "descoberta" ? 2.0 : 4.0;
+      const negPenalty = Math.min(22, negHits * negWeight);
       score -= negPenalty;
 
-      const varietyJitter = ((indexOffset * 7) % 13) - 6 + (Math.random() * 10 - 5);
-      const clamped = Math.max(15, Math.min(99, Math.round(score + varietyJitter * 0.45)));
+      const deterministicTieBreaker = ((indexOffset % 3) - 1) * 0.4;
+      const clamped = Math.max(15, Math.min(99, Math.round(score + deterministicTieBreaker)));
       item._matchPct = clamped;
       item._scoreBreakdown = {
         reasons,
-        hasNegativeFriction: negPenalty >= 6 || rejectionPenalty >= 5
+        vibeAdj,
+        hasNegativeFriction: negPenalty >= 6 || rejectionPenalty >= 4
       };
       return clamped;
     }
@@ -996,7 +1015,7 @@
         scoreCandidate(item, idx);
         return item;
       });
-      scored.sort((a, b) => (b._matchPct + (Math.random() * 8 - 4)) - (a._matchPct + (Math.random() * 8 - 4)));
+      scored.sort((a, b) => b._matchPct - a._matchPct);
 
       const diversified = [];
       const rest = [...scored];
@@ -1012,7 +1031,7 @@
       }
 
       if (diversified.length >= 6 && state.vibe !== "descoberta") {
-        const discoveryCandidate = diversified.find((x, i) => i > 3 && (x.vote_average || 0) >= 6.8);
+        const discoveryCandidate = diversified.find((x, i) => i > 3 && (x.vote_average || 0) >= 6.8 && !x._isDiscovery);
         if (discoveryCandidate) {
           discoveryCandidate._isDiscovery = true;
           const filtered = diversified.filter(x => x !== discoveryCandidate);
@@ -1026,37 +1045,40 @@
     function buildSmartLocalInsight(item) {
       const genres = (item.genre_ids || []).map(id => GENRE_NAMES[id]).filter(Boolean).slice(0, 2);
       const genreStr = genres.length > 0 ? genres.join(" • ") : "Mix Sortido";
-      const texto = `${item.title || item.name || ""} ${item.overview || ""}`.toLowerCase();
+      const texto = normalizePlain(`${item.title || item.name || ""} ${item.overview || ""}`);
 
       let ritmo = "Narrativa envolvente";
-      if (texto.includes("ação") || texto.includes("missão") || texto.includes("futuro") || texto.includes("aventura")) {
+      if (texto.includes("acao") || texto.includes("missao") || texto.includes("futuro") || texto.includes("aventura")) {
         ritmo = "Ritmo ágil e dinâmico";
-      } else if (texto.includes("comédia") || texto.includes("humor")) {
+      } else if (texto.includes("comedia") || texto.includes("humor")) {
         ritmo = "Tom leve e direto";
-      } else if (texto.includes("mistério") || texto.includes("crime") || texto.includes("segredo")) {
+      } else if (texto.includes("misterio") || texto.includes("crime") || texto.includes("segredo")) {
         ritmo = "Tensão e mistério";
       }
 
-      const breakdown = item._scoreBreakdown || { reasons: [], hasNegativeFriction: false };
+      const breakdown = item._scoreBreakdown || { reasons: [], vibeAdj: 0, hasNegativeFriction: false };
+      const vibeNote = state.vibe !== "auto" && breakdown.vibeAdj > 0
+        ? ` Alinhado à vibe ${state.vibeLabel}.`
+        : "";
       const signalNote = breakdown.reasons.length > 0
-        ? `Destaque local: ${breakdown.reasons.slice(0, 2).join(" + ")}.`
-        : `Selecionado pelo equilíbrio entre nota e variedade.`;
+        ? `Sinais: ${breakdown.reasons.slice(0, 2).join(" + ")}.`
+        : `Equilíbrio entre nota e variedade.`;
       const frictionNote = breakdown.hasNegativeFriction
-        ? " Risco de rejeição: contém sinais que costumam gerar queda de interesse no seu perfil."
+        ? " Atenção: há sinais de possível atrito no seu perfil."
         : "";
 
       const sinopse = (item.overview || "").trim();
-      const shortOverview = sinopse.length > 130 ? `${sinopse.slice(0, 127)}...` : (sinopse || "Sinopse indisponível no momento.");
+      const shortOverview = sinopse.length > 125 ? `${sinopse.slice(0, 122)}...` : (sinopse || "Sinopse indisponível no momento.");
 
-      return `${ritmo} (${genreStr}). ${signalNote}${frictionNote} — ${shortOverview}`;
+      return `${ritmo} (${genreStr}).${vibeNote} ${signalNote}${frictionNote} — ${shortOverview}`;
     }
 
     function getRejectedGenresParam() {
       if (state.vibe === "descoberta") return "";
       const heavilyRejected = Object.entries(state.genreRejectionCount)
-        .filter(([gId, count]) => count >= 3 && (state.genreAffinities[gId] || 0) <= -4)
+        .filter(([gId, count]) => count >= 4 && (state.genreAffinities[gId] || 0) <= -6)
         .sort((a, b) => b[1] - a[1])
-        .slice(0, 3)
+        .slice(0, 2)
         .map(([gId]) => gId);
       return heavilyRejected.length > 0 ? `&without_genres=${heavilyRejected.join(",")}` : "";
     }
